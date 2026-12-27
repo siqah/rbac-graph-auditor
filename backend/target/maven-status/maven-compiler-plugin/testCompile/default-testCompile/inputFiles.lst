@@ -1,0 +1,5 @@
+/Users/app/Desktop/rbac-graph-auditor/backend/src/test/java/com/rbacauditor/demo/DemoDataFactoryTest.java
+/Users/app/Desktop/rbac-graph-auditor/backend/src/test/java/com/rbacauditor/drift/GraphDiffCalculatorTest.java
+/Users/app/Desktop/rbac-graph-auditor/backend/src/test/java/com/rbacauditor/graph/GraphAnalyzerTest.java
+/Users/app/Desktop/rbac-graph-auditor/backend/src/test/java/com/rbacauditor/ingest/PolicyIngestParsersTest.java
+/Users/app/Desktop/rbac-graph-auditor/backend/src/test/java/com/rbacauditor/web/ApiIntegrationTest.java
