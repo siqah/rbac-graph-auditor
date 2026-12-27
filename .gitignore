@@ -1,0 +1,21 @@
+# Dependencies and build output
+frontend/node_modules/
+frontend/dist/
+backend/target/
+
+# Local environment and secrets
+.env
+.env.local
+.env.*.local
+
+# Logs and runtime artifacts
+*.log
+logs/
+*.pid
+
+# Editor / OS noise
+.DS_Store
+.idea/
+*.iml
+.vscode/*
+!.vscode/settings.json

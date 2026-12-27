@@ -14,7 +14,11 @@ export type AccessEdgeData = {
   /** Zero-based index among parallel edges sharing the same source → target pair. */
   parallelIndex: number;
   parallelCount: number;
+  route: AccessEdgeRoute;
 };
+
+/** How the edge travels between semantic columns: forward (left → right), backward, or inside one column. */
+export type AccessEdgeRoute = 'forward' | 'backward' | 'same-column';
 
 export type AccessFlowEdge = Edge<AccessEdgeData, 'access'>;
 
@@ -36,6 +40,7 @@ function buildGeometry(
   targetY: number,
   sourcePosition: EdgeProps['sourcePosition'],
   targetPosition: EdgeProps['targetPosition'],
+  route: AccessEdgeRoute,
   isSelfLoop: boolean,
   parallelIndex: number,
   parallelCount: number,
@@ -50,6 +55,21 @@ function buildGeometry(
       path: `M ${sourceX},${sourceY} C ${c1x},${topY} ${c2x},${topY} ${targetX},${targetY}`,
       labelX: (sourceX + targetX) / 2,
       labelY: (sourceY + targetY) / 4 + (topY * 3) / 4,
+    };
+  }
+
+  if (route === 'same-column') {
+    // Both anchors sit on the right edge of their node (same x), so the edge bows out to the right
+    // of the column. Upward edges bow slightly wider than downward ones, which separates the two
+    // arcs of a mutual-assumption cycle; parallel edges nest at increasing distances.
+    const spread = parallelCount > 1 ? Math.abs(parallelIndex - (parallelCount - 1) / 2) : 0;
+    const directionKick = sourceY > targetY ? 24 : 0;
+    const out = 56 + directionKick + parallelIndex * 24 + spread * 10;
+    const sideX = Math.max(sourceX, targetX) + out;
+    return {
+      path: `M ${sourceX},${sourceY} C ${sideX},${sourceY} ${sideX},${targetY} ${targetX},${targetY}`,
+      labelX: (sourceX + 6 * sideX + targetX) / 8,
+      labelY: (sourceY + targetY) / 2,
     };
   }
 
@@ -95,7 +115,7 @@ export function AccessEdge({
 }: EdgeProps<AccessFlowEdge>) {
   if (!data) return null;
 
-  const { label, color, highlighted, dimmed, parallelIndex, parallelCount } = data;
+  const { label, color, highlighted, dimmed, parallelIndex, parallelCount, route } = data;
   const { path, labelX, labelY } = buildGeometry(
     sourceX,
     sourceY,
@@ -103,6 +123,7 @@ export function AccessEdge({
     targetY,
     sourcePosition,
     targetPosition,
+    route ?? 'forward',
     source === target,
     parallelIndex,
     parallelCount,

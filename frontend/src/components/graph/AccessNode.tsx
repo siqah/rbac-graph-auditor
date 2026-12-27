@@ -91,8 +91,12 @@ export function AccessNode({ data }: NodeProps<AccessFlowNode>) {
         </span>
       ) : null}
 
-      <Handle type="target" position={Position.Left} isConnectable={false} />
-      <Handle type="source" position={Position.Right} isConnectable={false} />
+      {/* Hidden routing anchors: forward edges leave right → enter left, backward edges use the
+          facing sides across the column gap, and same-column edges arc from right to right. */}
+      <Handle type="target" position={Position.Left} id="in-left" isConnectable={false} />
+      <Handle type="target" position={Position.Right} id="in-right" isConnectable={false} />
+      <Handle type="source" position={Position.Right} id="out-right" isConnectable={false} />
+      <Handle type="source" position={Position.Left} id="out-left" isConnectable={false} />
     </div>
   );
 }

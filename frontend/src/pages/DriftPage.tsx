@@ -513,9 +513,9 @@ function DriftResults({
         </button>
       </div>
 
-      <div className="grid items-start gap-5 xl:grid-cols-12">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
         {/* Left: edge & node changes */}
-        <div className="space-y-5 xl:col-span-5">
+        <div className="min-w-0 space-y-5 xl:col-span-5">
           <section className="panel p-5 sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -640,7 +640,7 @@ function DriftResults({
         </div>
 
         {/* Right: new & resolved findings */}
-        <div className="space-y-5 xl:col-span-7">
+        <div className="min-w-0 space-y-5 xl:col-span-7">
           <section className="panel p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>

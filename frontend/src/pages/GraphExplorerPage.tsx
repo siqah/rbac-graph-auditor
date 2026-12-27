@@ -25,7 +25,11 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { AccessEdge, type AccessFlowEdge } from '../components/graph/AccessEdge';
+import {
+  AccessEdge,
+  type AccessEdgeRoute,
+  type AccessFlowEdge,
+} from '../components/graph/AccessEdge';
 import {
   AccessNode,
   type AccessFlowNode,
@@ -223,6 +227,7 @@ function GraphExplorer({
   const { fitView } = useReactFlow();
   const nodesInitialized = useNodesInitialized();
   const lastFitKeyRef = useRef<string>('');
+  const fitTimerRef = useRef<number | null>(null);
 
   const updateParams = useCallback(
     (updates: Record<string, string | null>) => {
@@ -375,6 +380,7 @@ function GraphExplorer({
 
   const clearSelection = useCallback(() => {
     updateParams({ finding: null, node: null, edge: null });
+    setPanelTab((tab) => (tab === 'details' ? 'findings' : tab));
   }, [updateParams]);
 
   const backToFindings = useCallback(() => {
@@ -536,10 +542,21 @@ function GraphExplorer({
       const isDimmed = highlight.mode !== 'none' && !isHighlighted;
       const color = isHighlighted ? highlight.color : '#3f5271';
       const markerColor = isDimmed ? '#1b2638' : color;
+      // Semantic columns decide which hidden handles an edge connects: forward edges enter from
+      // the left, backward edges (e.g. policy → role) cross the gap right-to-left, and edges inside
+      // one column bow out from the right side.
+      const sourceColumn = layout.columns[edge.source];
+      const targetColumn = layout.columns[edge.target];
+      const sameColumn = sourceColumn !== undefined && sourceColumn === targetColumn;
+      const backward =
+        sourceColumn !== undefined && targetColumn !== undefined && targetColumn < sourceColumn;
+      const route: AccessEdgeRoute = sameColumn ? 'same-column' : backward ? 'backward' : 'forward';
       return {
         id: `edge-${edge.id}`,
         source: edge.source,
         target: edge.target,
+        sourceHandle: backward && !sameColumn ? 'out-left' : 'out-right',
+        targetHandle: sameColumn || backward ? 'in-right' : 'in-left',
         type: 'access' as const,
         selectable: false,
         focusable: false,
@@ -559,13 +576,17 @@ function GraphExplorer({
           dimmed: isDimmed,
           parallelIndex,
           parallelCount,
+          route,
         },
       };
     });
-  }, [visibleEdges, highlight]);
+  }, [visibleEdges, highlight, layout]);
 
   /* -------------------------------- Fit view ------------------------------ */
 
+  // The pending fit timer lives in a ref and is only replaced when a new fit target is scheduled.
+  // Clearing it from the effect cleanup would let unrelated re-renders (tab switches, URL updates,
+  // StrictMode double-invocation) cancel a fit that is about to run while the key guard blocks a retry.
   useEffect(() => {
     if (!nodesInitialized) return;
     const selectionKey = selectedFinding
@@ -579,7 +600,9 @@ function GraphExplorer({
     if (lastFitKeyRef.current === fitKey) return;
     lastFitKeyRef.current = fitKey;
 
-    const timer = window.setTimeout(() => {
+    if (fitTimerRef.current !== null) window.clearTimeout(fitTimerRef.current);
+    fitTimerRef.current = window.setTimeout(() => {
+      fitTimerRef.current = null;
       if (selectedFinding) {
         const ids = selectedFinding.path.nodes
           .map((node) => node.externalId)
@@ -587,13 +610,13 @@ function GraphExplorer({
         if (ids.length > 0) {
           void fitView({
             nodes: ids.map((id) => ({ id })),
-            padding: 0.3,
+            padding: 0.1,
             duration: 450,
-            maxZoom: 1.05,
+            maxZoom: 0.95,
             minZoom: 0.3,
           });
         } else {
-          void fitView({ padding: 0.16, duration: 350, maxZoom: 1.2 });
+          void fitView({ padding: 0.07, duration: 350, maxZoom: 1.2 });
         }
       } else if (selectedNode) {
         void fitView({
@@ -605,16 +628,26 @@ function GraphExplorer({
       } else if (selectedEdge) {
         void fitView({
           nodes: [{ id: selectedEdge.source }, { id: selectedEdge.target }],
-          padding: 0.45,
+          padding: 0.4,
           duration: 450,
           maxZoom: 1.05,
         });
       } else {
-        void fitView({ padding: 0.16, duration: 350, maxZoom: 1.2 });
+        void fitView({ padding: 0.07, duration: 350, maxZoom: 1.2 });
       }
-    }, 80);
-    return () => window.clearTimeout(timer);
+    }, 60);
   }, [nodesInitialized, snapshot.id, selectedFinding, selectedNode, selectedEdge, nodeById, fitView]);
+
+  // Cancel any pending fit when the explorer unmounts.
+  useEffect(
+    () => () => {
+      if (fitTimerRef.current !== null) {
+        window.clearTimeout(fitTimerRef.current);
+        fitTimerRef.current = null;
+      }
+    },
+    [],
+  );
 
   const fitCurrent = useCallback(() => {
     if (highlight.mode !== 'none' && highlight.nodes.size > 0) {
@@ -622,14 +655,14 @@ function GraphExplorer({
       if (ids.length > 0) {
         void fitView({
           nodes: ids.map((id) => ({ id })),
-          padding: 0.3,
+          padding: highlight.mode === 'finding' ? 0.1 : 0.3,
           duration: 350,
-          maxZoom: 1.15,
+          maxZoom: highlight.mode === 'node' ? 1.25 : 1.05,
         });
         return;
       }
     }
-    void fitView({ padding: 0.16, duration: 350, maxZoom: 1.2 });
+    void fitView({ padding: 0.07, duration: 350, maxZoom: 1.2 });
   }, [fitView, highlight, nodeById]);
 
   /* ------------------------------ RF handlers ----------------------------- */
