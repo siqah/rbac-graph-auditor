@@ -1,0 +1,26 @@
+# Production profile overrides. Activate with SPRING_PROFILES_ACTIVE=prod.
+# Secrets are intentionally unset by default: the application fails fast at startup
+# when JWT_SECRET or DB_PASSWORD is missing, weak, or still a development placeholder.
+spring:
+  datasource:
+    password: ${DB_PASSWORD:}
+
+app:
+  jwt:
+    # Minimum 32 bytes, no hardcoded fallback, placeholder values rejected at startup.
+    secret: ${JWT_SECRET:}
+    require-strong-secret: true
+  cookies:
+    # Browsers only receive session cookies over HTTPS in production.
+    secure: ${APP_COOKIE_SECURE:true}
+  demo:
+    # Demo workspace creation is opt-in for production deployments.
+    enabled: ${APP_DEMO_ENABLED:false}
+  rate-limit:
+    # Enable only when the API is unreachable directly and a trusted reverse proxy sets
+    # X-Forwarded-For / X-Real-IP (for example the bundled nginx container).
+    trust-forwarded-headers: ${APP_RATE_LIMIT_TRUST_FORWARDED:false}
+  cors:
+    # Same-origin requests through nginx do not need CORS; list origins explicitly if
+    # browsers call the API on a different origin.
+    allowed-origins: ${APP_CORS_ORIGINS:}

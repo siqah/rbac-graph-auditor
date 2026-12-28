@@ -13,22 +13,31 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
 @Service
 public class JwtService {
 
+    private static final int MIN_STRONG_SECRET_BYTES = 32;
+
     private final SecretKey signingKey;
     private final Duration tokenLifetime;
 
     public JwtService(AppProperties properties) {
         String secret = properties.jwt() == null ? null : properties.jwt().secret();
-        if (secret == null || secret.isBlank()) {
+        boolean requireStrongSecret = properties.jwt() != null && properties.jwt().requireStrongSecret();
+        if (requireStrongSecret) {
+            validateStrongSecret(secret);
+        } else if (secret == null || secret.isBlank()) {
             throw new IllegalStateException("app.jwt.secret must be configured");
         }
-        this.signingKey = Keys.hmacShaKeyFor(deriveKeyBytes(secret));
-        long hours = properties.jwt().expirationHours() > 0 ? properties.jwt().expirationHours() : 24;
+        this.signingKey = Keys.hmacShaKeyFor(
+                deriveKeyBytes(requireStrongSecret ? secret.trim() : secret, requireStrongSecret));
+        long hours = properties.jwt() != null && properties.jwt().expirationHours() > 0
+                ? properties.jwt().expirationHours()
+                : 24;
         this.tokenLifetime = Duration.ofHours(hours);
     }
 
@@ -62,10 +71,33 @@ public class JwtService {
         return tokenLifetime.toSeconds();
     }
 
-    private static byte[] deriveKeyBytes(String secret) {
+    static void validateStrongSecret(String secret) {
+        String trimmed = secret == null ? "" : secret.trim();
+        if (trimmed.isEmpty()) {
+            throw new IllegalStateException(
+                    "JWT_SECRET must be set when app.jwt.require-strong-secret is enabled.");
+        }
+        if (trimmed.getBytes(StandardCharsets.UTF_8).length < MIN_STRONG_SECRET_BYTES) {
+            throw new IllegalStateException(
+                    "JWT_SECRET must be at least " + MIN_STRONG_SECRET_BYTES
+                            + " bytes when app.jwt.require-strong-secret is enabled.");
+        }
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+        if (lower.contains("change-me") || lower.contains("changeme") || lower.contains("dev-only")
+                || lower.contains("please-override") || lower.contains("replace-me")
+                || lower.contains("placeholder")) {
+            throw new IllegalStateException(
+                    "JWT_SECRET must be a random production secret, not a placeholder or weak default.");
+        }
+    }
+
+    private static byte[] deriveKeyBytes(String secret, boolean requireStrongSecret) {
         byte[] raw = secret.getBytes(StandardCharsets.UTF_8);
         if (raw.length >= 32) {
             return raw;
+        }
+        if (requireStrongSecret) {
+            throw new IllegalStateException("JWT_SECRET must be at least 32 bytes in production.");
         }
         try {
             // Short development secrets are expanded with SHA-256 to meet the 256-bit HS256 minimum.

@@ -4,7 +4,7 @@
 
 ## Prerequisites
 
-- Java 21+ and Maven 3.9+
+- Java 21+ and Maven 3.9+ (or use the bundled `./mvnw` wrapper, Maven 3.9.9)
 - Node.js 20+ and npm (the Docker image uses Node 22)
 - PostgreSQL 14+ (16 recommended), or Docker for the Compose stack
 
@@ -17,7 +17,7 @@
    psql -U postgres -c "CREATE DATABASE rbac_auditor OWNER rbac;"
    ```
 
-   Flyway applies `backend/src/main/resources/db/migration/V1__init.sql` automatically on first startup. To drop and recreate the schema, run `make reset-db` (connects as the `app` superuser by default; override `PGUSER`, `PGHOST`, or `PGDATABASE`).
+   Flyway applies `V1__init.sql` and `V2__refresh_tokens.sql` from `backend/src/main/resources/db/migration` automatically on startup. To drop and recreate the schema, run `make reset-db` (connects as the `app` superuser by default; override `PGUSER`, `PGHOST`, or `PGDATABASE`).
 
 2. **Start the backend:**
 
@@ -26,7 +26,7 @@
    mvn spring-boot:run
    ```
 
-   The API listens on `http://localhost:8080`; health is at `http://localhost:8080/actuator/health`.
+   The API listens on `http://localhost:8080`; health is at `http://localhost:8080/actuator/health`. Local development uses the `Secure=false` cookie flag, allows the dev JWT placeholder, and enables demo mode.
 
 3. **Start the frontend** in a second terminal:
 
@@ -38,22 +38,39 @@
 
    The UI runs on `http://localhost:5173`. Vite proxies `/api` and `/actuator` to `http://localhost:8080` (override with `VITE_API_PROXY_TARGET`). If port 5173 is busy, pass `--port <n>`; the proxy strips `Origin`, so any local port works.
 
-4. Open `http://localhost:5173` and click **Launch live demo — 60 nodes**, or register a workspace and upload a JSON/CSV export.
+4. Open `http://localhost:5173` and click **Launch live demo — 60 nodes**, or register a workspace and upload a JSON/CSV export. Session cookies are `HttpOnly; SameSite=Strict` and are stored by the browser, not in `localStorage`.
 
 ## Docker Compose
 
 ```bash
-cp .env.example .env   # optional; defaults work for local evaluation
+cp .env.example .env   # optional; local defaults work without it
 docker compose up --build
 ```
 
 | Service | Image / build | Published port | Notes |
 |---|---|---|---|
-| `db` | `postgres:16-alpine` | `${POSTGRES_PORT:-5432}` | Named volume `pgdata`, `pg_isready` healthcheck |
-| `backend` | `backend/Dockerfile` (Maven build → Temurin 21 JRE Alpine, non-root) | `${BACKEND_PORT:-8080}` | Waits for `db` healthy; `/actuator/health` healthcheck |
-| `frontend` | `frontend/Dockerfile` (Node 22 build → nginx 1.27 Alpine) | `${FRONTEND_PORT:-3000}` | Waits for `backend` healthy; serves the SPA, proxies `/api` and `/actuator/health` to `backend:8080`, caches hashed assets, and provides SPA history fallback |
+| `db` | `postgres:16-alpine` | `${POSTGRES_PORT:-5432}` | Named volume `pgdata`, `pg_isready` healthcheck; uses `DB_PASSWORD` when set, otherwise `POSTGRES_PASSWORD` (dev default `rbac`) |
+| `backend` | `backend/Dockerfile` (Maven build → Temurin 21 JRE Alpine, non-root) | `${BACKEND_PORT:-8080}` | Waits for `db` healthy; `/actuator/health` healthcheck; optional `.env` forwards profile toggles |
+| `frontend` | `frontend/Dockerfile` (Node 22 build → nginx 1.27 Alpine) | `${FRONTEND_PORT:-3000}` | Waits for `backend` healthy; serves the SPA with security headers/CSP, proxies `/api` and `/actuator/health` to `backend:8080`, caches hashed assets, and provides SPA history fallback |
 
-Open `http://localhost:3000`. The frontend container healthcheck polls `/` via `wget`.
+Open `http://localhost:3000`. The frontend container healthcheck polls `/` via `wget`. For local Compose, the dev defaults (non-`prod` profile, demo enabled, `Secure=false` cookies) still apply when `.env` is absent.
+
+## Production profile, secrets, and TLS
+
+Activate the `prod` profile with `SPRING_PROFILES_ACTIVE=prod`. The profile is intentionally strict and **fails fast at startup** if required secrets are missing or weak:
+
+```bash
+export SPRING_PROFILES_ACTIVE=prod
+export JWT_SECRET="$(openssl rand -base64 48)"     # >= 32 bytes, no placeholder values
+export DB_PASSWORD='<at least 12 characters>'       # also configure PostgreSQL with this password
+docker compose up --build
+```
+
+- `application-prod.yml` has no hardcoded JWT secret or database password fallback. `JWT_SECRET` missing/short/placeholder or `DB_PASSWORD` missing/shorter than 12 characters aborts startup before the API serves traffic.
+- Production defaults: `APP_COOKIE_SECURE=true` (`HttpOnly; Secure; SameSite=Strict` cookies), `APP_DEMO_ENABLED=false` (demo endpoints return `403`), no direct CORS origins (`APP_CORS_ORIGINS` empty for same-origin nginx traffic), and `APP_RATE_LIMIT_TRUST_FORWARDED=false`.
+- **TLS:** terminate HTTPS at an edge proxy (Caddy, Certbot + nginx, Traefik, or a cloud load balancer) and proxy to the frontend container's HTTP port; set HSTS at the edge. `frontend/nginx.conf` includes a commented TLS server block if you terminate TLS in the container instead, and `.env.example` includes a Caddy example. Expose only the proxy, not the backend port; optionally set `APP_RATE_LIMIT_TRUST_FORWARDED=true` only when the proxy overwrites `X-Forwarded-For`/`X-Real-IP`.
+- **Security headers:** nginx sends `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy`, and a strict `Content-Security-Policy` on all responses, including cached assets.
+- **Rate limiting is per-instance:** the in-memory sliding-window filter returns `429` with `Retry-After`. Use a shared store such as Redis before running multiple backend replicas.
 
 ## Make targets
 
@@ -68,22 +85,33 @@ Open `http://localhost:3000`. The frontend container healthcheck polls `/` via `
 
 ## Environment variables
 
-All variables have local defaults; [`.env.example`](../.env.example) documents the complete set.
+Local defaults are documented in [`.env.example`](../.env.example); the `prod` profile overrides the relevant values with fail-fast requirements.
 
 | Variable | Default | Used by | Purpose |
 |---|---|---|---|
 | `POSTGRES_DB` | `rbac_auditor` | Compose `db` | Database name |
 | `POSTGRES_USER` | `rbac` | Compose `db` | Database role |
-| `POSTGRES_PASSWORD` | `rbac` | Compose `db` | Database password |
+| `POSTGRES_PASSWORD` | `rbac` | Compose `db` | Local development database password |
+| `DB_PASSWORD` | unset (Compose falls back to `POSTGRES_PASSWORD` / `rbac`) | Backend `prod`, Compose `db` | **Required in `prod`**, minimum 12 characters; also used as the Compose database password when set |
 | `POSTGRES_PORT` | `5432` | Compose | Host port for PostgreSQL |
 | `BACKEND_PORT` | `8080` | Compose | Host port for the API |
 | `FRONTEND_PORT` | `3000` | Compose | Host port for nginx |
+| `SPRING_PROFILES_ACTIVE` | `default` in Compose | Backend | Set to `prod` for production hardening |
 | `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/rbac_auditor` (Compose overrides host to `db`) | Backend | JDBC URL |
-| `SPRING_DATASOURCE_USERNAME` / `SPRING_DATASOURCE_PASSWORD` | `rbac` / `rbac` | Backend | Database credentials |
+| `SPRING_DATASOURCE_USERNAME` / `SPRING_DATASOURCE_PASSWORD` | `rbac` / `rbac` | Backend (non-prod) | Local database credentials |
 | `SERVER_PORT` | `8080` | Backend | API port |
-| `APP_JWT_SECRET` | development placeholder | Backend | HS256 signing secret; must be at least 32 bytes in production |
-| `APP_JWT_EXPIRATION_HOURS` | `24` | Backend | Token lifetime in hours |
-| `APP_CORS_ORIGINS` | `http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173` | Backend | Comma-separated origins allowed to call the API directly |
+| `JWT_SECRET` | unset | Backend `prod` | **Required in `prod`**, minimum 32 bytes, placeholder values rejected |
+| `APP_JWT_SECRET` | development placeholder | Backend (non-prod) | Local-only HS256 signing secret (short dev values are SHA-256 expanded) |
+| `APP_JWT_EXPIRATION_HOURS` | `24` | Backend | Access JWT/cookie lifetime in hours |
+| `APP_REFRESH_EXPIRATION_DAYS` | `7` | Backend | Rotating refresh token/cookie lifetime in days |
+| `APP_COOKIE_SECURE` | `false` (`true` in `prod`) | Backend | Adds `Secure` to auth cookies; keep true behind HTTPS |
+| `APP_DEMO_ENABLED` | `true` (`false` in `prod`) | Backend | Enables demo login and demo snapshot seeding |
+| `APP_RATE_LIMIT_ENABLED` | `true` | Backend | Enables the sliding-window filter |
+| `APP_RATE_LIMIT_TRUST_FORWARDED` | `false` | Backend | Honor `X-Forwarded-For`/`X-Real-IP` from a trusted proxy only |
+| `APP_RATE_LIMIT_LOGIN` / `APP_RATE_LIMIT_LOGIN_WINDOW` | `20` / `5m` | Backend | Login limit per client IP |
+| `APP_RATE_LIMIT_REGISTER` / `APP_RATE_LIMIT_REGISTER_WINDOW` | `10` / `10m` | Backend | Registration limit per client IP |
+| `APP_RATE_LIMIT_DEMO` / `APP_RATE_LIMIT_DEMO_WINDOW` | `10` / `10m` | Backend | Demo route limit per client IP |
+| `APP_CORS_ORIGINS` | localhost origins (`empty` in `prod`) | Backend | Comma-separated origins allowed to make credentialed cross-origin calls |
 | `VITE_API_PROXY_TARGET` | `http://localhost:8080` | Frontend dev/preview | Backend target for the Vite proxy |
 | `PGHOST` / `PGUSER` / `PGDATABASE` | `localhost` / `app` / `rbac_auditor` | `make reset-db` | Local `psql` connection |
 
@@ -92,10 +120,10 @@ All variables have local defaults; [`.env.example`](../.env.example) documents t
 ### Backend
 
 ```bash
-cd backend && mvn test        # or: make test
+cd backend && ../mvnw test    # or: mvn test / make test
 ```
 
-The suite contains 16 tests across 5 classes, all passing on H2 in-memory in PostgreSQL compatibility mode (`application-test.yml`: Hibernate `create-drop`, Flyway disabled):
+The suite contains 25 tests across 9 classes, all passing on H2 in-memory in PostgreSQL compatibility mode (`application-test.yml`: Hibernate `create-drop`, Flyway disabled):
 
 | Test class | Tests | Coverage |
 |---|---|---|
@@ -103,7 +131,11 @@ The suite contains 16 tests across 5 classes, all passing on H2 in-memory in Pos
 | `PolicyIngestParsersTest` | 5 | JSON aliases and defaults; malformed input and invalid references; edge-centric CSV with quoted labels; conflicts, missing columns, and bad rows; format detection precedence |
 | `DemoDataFactoryTest` | 2 | 60-node dataset and drift story; demo analysis counts (130 findings, 74 critical, 121 escalation paths, 9 shadow admins, 5 critical resources) |
 | `GraphDiffCalculatorTest` | 2 | Node and edge set difference by stable keys; identical graphs produce an empty diff |
-| `ApiIntegrationTest` | 2 | Demo analysis, drift, simulation, and cross-tenant isolation; registration, login, JSON/CSV upload, and demo seeding |
+| `ApiIntegrationTest` | 2 | Demo analysis, drift, simulation, and cross-tenant isolation; registration, login, JSON/CSV upload, and demo seeding using session cookies |
+| `AuthCookieIntegrationTest` | 2 | Cookie flags/paths/TTLs, token-free auth bodies, refresh rotation and replay rejection, logout revocation and cookie clearing |
+| `RateLimitAndDemoGateIntegrationTest` | 2 | Per-IP `429` with `Retry-After` on login/register/demo, independent client windows, `403` demo gate and workspace demo seeding block |
+| `SecretsValidationTest` | 4 | Strong JWT secret rejects missing/short/placeholder values; dev placeholder still works locally; `DB_PASSWORD` minimum length enforcement |
+| `ProductionProfileIntegrationTest` | 1 | Boots with `prod` profile and env secrets; verifies secure cookies, demo disabled, strong JWT signing |
 
 ### Frontend
 
@@ -117,4 +149,4 @@ The production build succeeds and emits a chunk-size advisory for the single bun
 
 ### Browser verification
 
-The running stack was exercised end-to-end with Playwright across authentication, demo login, overview metrics, graph highlighting and what-if flows, findings filters, snapshot drift, JSON/CSV uploads, mobile viewports, and session persistence. The only expected console errors were intentional `400` and `401` responses for invalid input and bad credentials.
+Run the UI against the local stack to verify registration/login (cookies set by the API, no `rbac.auth.v1` local storage entry), demo launch, overview metrics, graph highlighting and what-if flows, findings filters, snapshot drift, JSON/CSV uploads, and responsive layouts. When demo mode is disabled, landing/login/register/empty-state demo actions are hidden and the API returns `403` for direct demo requests.

@@ -8,10 +8,10 @@
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │ Browser (React 18 + Vite + Tailwind)                                         │
 │  Landing · Auth · Overview · Graph Explorer (@xyflow/react) · Findings ·     │
-│  Drift · Snapshots        TanStack Query · Zustand · React Router · JWT in   │
-│                           localStorage (rbac.auth.v1)                        │
+│  Drift · Snapshots        TanStack Query · Zustand · React Router · session   │
+│                           in HttpOnly cookies (no token in localStorage)     │
 └───────────────────────────────┬──────────────────────────────────────────────┘
-                                │  /api/*  (Bearer JWT)
+                                │  /api/*  (HttpOnly cookie; Bearer fallback)
              ┌──────────────────┴───────────────────┐
              │  Vite dev proxy (5173→8080)  or      │
              │  nginx runtime (80→backend:8080)     │
@@ -19,26 +19,26 @@
              └──────────────────┬───────────────────┘
                                 │
 ┌───────────────────────────────▼──────────────────────────────────────────────┐
-│ Spring Boot 3.5 API (Java 21, stateless)                                     │
+│ Spring Boot 3.5 API (Java 21, cookie-authenticated)                          │
 │                                                                              │
-│  Security filter chain ── JwtAuthenticationFilter (HS256) ── CORS allow-list │
+│  RateLimitFilter ── Security chain ── JwtAuthenticationFilter (HS256) ── CORS│
 │                                                                              │
 │  AuthController      SnapshotController      DriftController                 │
 │       │                    │                       │                         │
 │  AuthService         SnapshotService         DriftService                    │
-│  (BCrypt, demo seed)  ├─ PolicyIngestService  ├─ GraphDiffCalculator         │
-│                       │   ├─ JsonPolicyParser └─ triggering-edge attribution │
-│                       │   ├─ CsvPolicyParser                                 │
-│                       │   └─ PolicyGraphAssembler                            │
-│                       ├─ GraphAnalyzer (pure Java: BFS / Tarjan / DFS)       │
+│  (BCrypt, cookies,    ├─ PolicyIngestService  ├─ GraphDiffCalculator         │
+│   refresh rotation,   │   ├─ JsonPolicyParser └─ triggering-edge attribution │
+│   demo gate)          │   ├─ CsvPolicyParser                                 │
+│  RefreshTokenService  │   └─ PolicyGraphAssembler                            │
+│  AuthCookieService    ├─ GraphAnalyzer (pure Java: BFS / Tarjan / DFS)       │
 │                       ├─ SimulationService (ephemeral what-if)               │
 │                       └─ WorkspaceAccessService (tenant choke point)         │
 └───────────────────────────────┬──────────────────────────────────────────────┘
                                 │  JPA / Hibernate (ddl-auto=validate)
 ┌───────────────────────────────▼──────────────────────────────────────────────┐
-│ PostgreSQL 16 (Flyway migration V1__init.sql)                                │
+│ PostgreSQL 16 (Flyway V1__init.sql, V2__refresh_tokens.sql)                  │
 │  app_users · workspaces · workspace_members · snapshots · graph_nodes ·      │
-│  graph_edges · findings (proof path stored as JSONB)                         │
+│  graph_edges · findings (proof path JSONB) · refresh_tokens (hashed)         │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -46,9 +46,9 @@
 
 - **Deterministic by construction.** Nodes are indexed in `externalId` order and edges are sorted by `(source, target, edgeType)`; finding keys are content hashes, not database ids. Shuffling the input order produces identical findings, paths, and blast-radius rankings.
 - **Proof, not scores.** Every finding carries its ordered proof path (nodes and edges), which the UI renders step by step.
-- **Stateless API.** No server sessions or token store; every request re-checks workspace membership.
+- **Cookie-backed sessions.** Access JWTs are short-lived `HttpOnly` cookies validated in memory on every request; rotating refresh tokens are stored only as SHA-256 hashes in `refresh_tokens` and revoked on rotation or logout. Every request re-checks workspace membership.
 - **Ephemeral what-if.** Simulations load the snapshot graph, modify edges in memory, re-run the full analyzer, and persist nothing.
-- **Clear client state boundaries.** Zustand manages client state: `useAuthStore` holds the session and workspace membership (persisted to `rbac.auth.v1`), and `useShellStore` holds the per-workspace active snapshot selection (persisted to `rbac.snapshot.v1.<workspaceId>`). On startup, `initAuth(queryClient)` revalidates a restored session in the background and clears cached server data whenever the session changes or a request returns `401`. TanStack Query owns server data, React Router owns URL state, and component-local `useState` is limited to transient UI; no React context providers are used.
+- **Clear client state boundaries.** Zustand manages client state: `useAuthStore` holds the session and workspace membership in memory (no auth tokens are persisted; the browser sends HttpOnly cookies, and the legacy `rbac.auth.v1` key is removed on init), while `useShellStore` holds the per-workspace active snapshot selection (persisted to `rbac.snapshot.v1.<workspaceId>`). On startup, `initAuth(queryClient)` loads public auth config and restores the session through `GET /api/auth/me`; the API client retries one `401` via `POST /api/auth/refresh` with single-flight refresh handling and clears cached server data whenever the session changes or a request fails authentication. TanStack Query owns server data, React Router owns URL state, and component-local `useState` is limited to transient UI; no React context providers are used.
 
 ## Analysis model
 

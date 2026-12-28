@@ -23,7 +23,7 @@ IAM and RBAC systems are directed graphs in disguise: identities inherit group m
 2. **Analyze.** BFS finds shortest escalation paths, Tarjan's SCC detects circular inheritance, iterative DFS computes blast radius, and a threshold rule identifies shadow admins — all in-process, with no graph library and no LLM in the proof loop.
 3. **Prove.** Every finding carries an ordered node and edge path that can be verified hop by hop.
 4. **Compare and simulate.** Snapshot drift tracks findings by content-derived keys and attributes them to specific added or removed edges. What-if simulation re-runs the analyzer on an in-memory graph and reports exact deltas without writing to the database.
-5. **Isolate.** Workspace-scoped multi-tenancy and stateless JWT authentication keep all data within its tenant boundary.
+5. **Isolate.** Workspace-scoped multi-tenancy and HttpOnly cookie sessions with rotating refresh tokens keep all data within its tenant boundary.
 
 ## Why deterministic graph analysis instead of AI
 
@@ -68,7 +68,7 @@ Local development:
 3. Start the frontend: `cd frontend && npm install && npm run dev` (UI on `http://localhost:5173`).
 4. Open the UI and click **Launch live demo — 60 nodes**, or register a workspace and upload a JSON/CSV export.
 
-Docker Compose: `cp .env.example .env && docker compose up --build` serves the stack on `http://localhost:3000`.
+Docker Compose: `cp .env.example .env && docker compose up --build` serves the stack on `http://localhost:3000`. For production, activate `SPRING_PROFILES_ACTIVE=prod` with strong `JWT_SECRET` and `DB_PASSWORD` values and terminate HTTPS at a reverse proxy — see [Setup and configuration](docs/setup.md).
 
 ## Documentation
 
