@@ -46,5 +46,24 @@ app:
     # Override in production. Must be at least 32 bytes for HS256.
     secret: ${APP_JWT_SECRET:dev-only-secret-change-me-rbac-graph-auditor-2026-please-override}
     expiration-hours: ${APP_JWT_EXPIRATION_HOURS:24}
+    refresh-expiration-days: ${APP_REFRESH_EXPIRATION_DAYS:7}
+    require-strong-secret: false
+  cookies:
+    # Set APP_COOKIE_SECURE=true whenever the API is served over HTTPS (enabled in prod).
+    secure: ${APP_COOKIE_SECURE:false}
+  demo:
+    enabled: ${APP_DEMO_ENABLED:true}
+  rate-limit:
+    enabled: ${APP_RATE_LIMIT_ENABLED:true}
+    trust-forwarded-headers: ${APP_RATE_LIMIT_TRUST_FORWARDED:false}
+    login:
+      limit: ${APP_RATE_LIMIT_LOGIN:20}
+      window: ${APP_RATE_LIMIT_LOGIN_WINDOW:5m}
+    register:
+      limit: ${APP_RATE_LIMIT_REGISTER:10}
+      window: ${APP_RATE_LIMIT_REGISTER_WINDOW:10m}
+    demo:
+      limit: ${APP_RATE_LIMIT_DEMO:10}
+      window: ${APP_RATE_LIMIT_DEMO_WINDOW:10m}
   cors:
     allowed-origins: ${APP_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000}

@@ -18,10 +18,13 @@ export interface Workspace {
 }
 
 export interface AuthResponse {
-  token: string;
   user: User;
   workspaces: Workspace[];
   activeWorkspaceId: string | null;
+}
+
+export interface AuthConfig {
+  demoEnabled: boolean;
 }
 
 export interface MeResponse {

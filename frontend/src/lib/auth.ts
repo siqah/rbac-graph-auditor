@@ -1,19 +1,12 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
-import { ApiError, UNAUTHORIZED_EVENT, api, setAuthToken, type RegisterInput } from './api';
-import type { User, Workspace } from './types';
+import { UNAUTHORIZED_EVENT, api, type RegisterInput } from './api';
+import type { AuthResponse, User, Workspace } from './types';
 
-const STORAGE_KEY = 'rbac.auth.v1';
+const LEGACY_STORAGE_KEY = 'rbac.auth.v1';
 
-interface StoredAuth {
-  token: string;
-  user: User;
-  workspaces: Workspace[];
-  activeWorkspaceId: string | null;
-}
-
-type AuthStatus = 'authenticated' | 'anonymous';
+type AuthStatus = 'checking' | 'authenticated' | 'anonymous';
 
 export interface AuthValue {
   status: AuthStatus;
@@ -21,67 +14,27 @@ export interface AuthValue {
   workspaces: Workspace[];
   activeWorkspaceId: string | null;
   activeWorkspace: Workspace | null;
+  demoEnabled: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
   startDemo: () => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   setActiveWorkspace: (workspaceId: string) => void;
 }
 
 interface AuthState {
   status: AuthStatus;
-  token: string | null;
   user: User | null;
   workspaces: Workspace[];
   activeWorkspaceId: string | null;
+  demoEnabled: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
   startDemo: () => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   setActiveWorkspace: (workspaceId: string) => void;
   clearSession: () => void;
   refreshSession: () => Promise<void>;
-}
-
-function readStoredAuth(): StoredAuth | null {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<StoredAuth>;
-    if (
-      !parsed ||
-      typeof parsed.token !== 'string' ||
-      !parsed.user ||
-      typeof parsed.user.id !== 'string' ||
-      !Array.isArray(parsed.workspaces)
-    ) {
-      return null;
-    }
-    const workspaces = parsed.workspaces.filter(
-      (workspace): workspace is Workspace =>
-        !!workspace && typeof workspace.id === 'string' && typeof workspace.name === 'string',
-    );
-    const activeWorkspaceId =
-      typeof parsed.activeWorkspaceId === 'string' &&
-      workspaces.some((workspace) => workspace.id === parsed.activeWorkspaceId)
-        ? parsed.activeWorkspaceId
-        : (workspaces[0]?.id ?? null);
-    return { token: parsed.token, user: parsed.user, workspaces, activeWorkspaceId };
-  } catch {
-    return null;
-  }
-}
-
-function persistAuth(auth: StoredAuth | null): void {
-  try {
-    if (auth) {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(auth));
-    } else {
-      window.localStorage.removeItem(STORAGE_KEY);
-    }
-  } catch {
-    // Storage can be unavailable in private browsing; the session remains in memory.
-  }
 }
 
 function resolveActiveWorkspaceId(
@@ -93,49 +46,29 @@ function resolveActiveWorkspaceId(
     : (workspaces[0]?.id ?? null);
 }
 
-function buildStoredAuth(
-  token: string,
-  user: User,
-  workspaces: Workspace[],
-  requestedWorkspaceId: string | null | undefined,
-): StoredAuth {
-  return {
-    token,
-    user,
-    workspaces,
-    activeWorkspaceId: resolveActiveWorkspaceId(requestedWorkspaceId, workspaces),
-  };
-}
-
-const initialAuth = readStoredAuth();
-if (initialAuth) {
-  setAuthToken(initialAuth.token);
-}
-
 let activeQueryClient: QueryClient | null = null;
 let unauthorizedListenerBound = false;
 
 export const useAuthStore = create<AuthState>((set, get) => {
-  const applySession = (next: StoredAuth) => {
+  const applySession = (response: AuthResponse, preserveActiveWorkspace = false) => {
+    const current = get();
+    const activeWorkspaceId = resolveActiveWorkspaceId(
+      preserveActiveWorkspace ? current.activeWorkspaceId : response.activeWorkspaceId,
+      response.workspaces,
+    );
     activeQueryClient?.clear();
-    setAuthToken(next.token);
-    persistAuth(next);
     set({
       status: 'authenticated',
-      token: next.token,
-      user: next.user,
-      workspaces: next.workspaces,
-      activeWorkspaceId: next.activeWorkspaceId,
+      user: response.user,
+      workspaces: response.workspaces,
+      activeWorkspaceId,
     });
   };
 
   const clearSession = () => {
-    setAuthToken(null);
-    persistAuth(null);
     activeQueryClient?.clear();
     set({
       status: 'anonymous',
-      token: null,
       user: null,
       workspaces: [],
       activeWorkspaceId: null,
@@ -143,110 +76,74 @@ export const useAuthStore = create<AuthState>((set, get) => {
   };
 
   return {
-    status: initialAuth ? 'authenticated' : 'anonymous',
-    token: initialAuth?.token ?? null,
-    user: initialAuth?.user ?? null,
-    workspaces: initialAuth?.workspaces ?? [],
-    activeWorkspaceId: initialAuth?.activeWorkspaceId ?? null,
+    status: 'checking',
+    user: null,
+    workspaces: [],
+    activeWorkspaceId: null,
+    demoEnabled: true,
 
     login: async (email, password) => {
       const response = await api.login(email, password);
-      applySession(
-        buildStoredAuth(
-          response.token,
-          response.user,
-          response.workspaces,
-          response.activeWorkspaceId,
-        ),
-      );
+      applySession(response);
     },
 
     register: async (input) => {
       const response = await api.register(input);
-      applySession(
-        buildStoredAuth(
-          response.token,
-          response.user,
-          response.workspaces,
-          response.activeWorkspaceId,
-        ),
-      );
+      applySession(response);
     },
 
     startDemo: async () => {
       const response = await api.demoLogin();
-      applySession(
-        buildStoredAuth(
-          response.token,
-          response.user,
-          response.workspaces,
-          response.activeWorkspaceId,
-        ),
-      );
+      applySession(response);
     },
 
-    logout: () => {
-      clearSession();
+    logout: async () => {
+      try {
+        await api.logout();
+      } finally {
+        clearSession();
+      }
     },
 
     setActiveWorkspace: (workspaceId) => {
       const current = get();
-      if (!current.token || !current.user) return;
+      if (!current.user) return;
       if (!current.workspaces.some((workspace) => workspace.id === workspaceId)) return;
       if (current.activeWorkspaceId === workspaceId) return;
-      const next: StoredAuth = {
-        token: current.token,
-        user: current.user,
-        workspaces: current.workspaces,
-        activeWorkspaceId: workspaceId,
-      };
-      persistAuth(next);
       set({ activeWorkspaceId: workspaceId });
     },
 
     clearSession,
 
     refreshSession: async () => {
-      const token = get().token;
-      if (!token) return;
       try {
         const me = await api.me();
         const current = get();
-        if (current.token !== token) return;
-        const next = buildStoredAuth(
-          current.token,
-          me.user,
-          me.workspaces,
-          current.activeWorkspaceId,
-        );
-        setAuthToken(next.token);
-        persistAuth(next);
+        const workspaces = me.workspaces;
+        const activeWorkspaceId = resolveActiveWorkspaceId(current.activeWorkspaceId, workspaces);
         set({
           status: 'authenticated',
-          token: next.token,
-          user: next.user,
-          workspaces: next.workspaces,
-          activeWorkspaceId: next.activeWorkspaceId,
+          user: me.user,
+          workspaces,
+          activeWorkspaceId,
         });
-      } catch (error) {
-        if (get().token !== token) return;
-        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-          get().clearSession();
-        }
+      } catch {
+        // Refresh already attempted through the API client; sign out on any failure.
+        get().clearSession();
       }
     },
   };
 });
 
 function handleUnauthorized(): void {
-  if (useAuthStore.getState().token) {
+  if (useAuthStore.getState().status !== 'anonymous') {
     useAuthStore.getState().clearSession();
   }
 }
 
 /**
- * Connects the auth store to the query cache, subscribes to unauthorized
- * responses, and revalidates a restored session against the API in the background.
+ * Connects the auth store to the query cache, loads public auth configuration, cleans up any
+ * legacy token storage, and revalidates a cookie-backed session in the background.
  */
 export function initAuth(client: QueryClient): void {
   activeQueryClient = client;
@@ -254,9 +151,20 @@ export function initAuth(client: QueryClient): void {
     window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
     unauthorizedListenerBound = true;
   }
-  if (useAuthStore.getState().token) {
-    void useAuthStore.getState().refreshSession();
+  try {
+    window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+  } catch {
+    // Storage can be unavailable in private browsing.
   }
+  void api
+    .config()
+    .then((config) => {
+      useAuthStore.setState({ demoEnabled: config.demoEnabled });
+    })
+    .catch(() => {
+      // Keep the default until the API responds; the backend still enforces the gate.
+    });
+  void useAuthStore.getState().refreshSession();
 }
 
 export function useAuth(): AuthValue {
@@ -266,6 +174,7 @@ export function useAuth(): AuthValue {
       user: current.user,
       workspaces: current.workspaces,
       activeWorkspaceId: current.activeWorkspaceId,
+      demoEnabled: current.demoEnabled,
       login: current.login,
       register: current.register,
       startDemo: current.startDemo,

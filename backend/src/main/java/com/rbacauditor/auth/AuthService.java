@@ -7,6 +7,7 @@ import com.rbacauditor.auth.dto.AuthDtos.RegisterRequest;
 import com.rbacauditor.auth.dto.AuthDtos.UserDto;
 import com.rbacauditor.auth.dto.AuthDtos.WorkspaceDto;
 import com.rbacauditor.common.ApiException;
+import com.rbacauditor.config.AppProperties;
 import com.rbacauditor.config.JwtService;
 import com.rbacauditor.demo.DemoDataFactory;
 import com.rbacauditor.demo.DemoService;
@@ -35,24 +36,30 @@ public class AuthService {
     private final WorkspaceMemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
     private final DemoService demoService;
+    private final AppProperties properties;
 
     public AuthService(AppUserRepository userRepository,
                        WorkspaceRepository workspaceRepository,
                        WorkspaceMemberRepository memberRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
-                       DemoService demoService) {
+                       RefreshTokenService refreshTokenService,
+                       DemoService demoService,
+                       AppProperties properties) {
         this.userRepository = userRepository;
         this.workspaceRepository = workspaceRepository;
         this.memberRepository = memberRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
         this.demoService = demoService;
+        this.properties = properties;
     }
 
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
+    public AuthSession register(RegisterRequest request) {
         String email = normalizeEmail(request.email());
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw ApiException.conflict("An account with this email already exists.");
@@ -66,13 +73,12 @@ public class AuthService {
         Workspace workspace = workspaceRepository.save(new Workspace(request.workspaceName().trim(), now));
         WorkspaceMember member = memberRepository.save(new WorkspaceMember(workspace.getId(), user.getId(), MemberRole.OWNER, now));
 
-        String token = jwtService.issueToken(user.getId(), user.getEmail());
         List<WorkspaceDto> workspaces = List.of(WorkspaceDto.from(workspace, member.getRole()));
-        return new AuthResponse(token, UserDto.from(user), workspaces, workspace.getId());
+        return issueSession(user, workspaces, workspace.getId());
     }
 
-    @Transactional(readOnly = true)
-    public AuthResponse login(LoginRequest request) {
+    @Transactional
+    public AuthSession login(LoginRequest request) {
         String email = normalizeEmail(request.email());
         AppUser user = userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> ApiException.unauthorized("Invalid email or password."));
@@ -81,8 +87,24 @@ public class AuthService {
         }
         List<WorkspaceDto> workspaces = loadWorkspaces(user.getId());
         UUID activeWorkspaceId = workspaces.isEmpty() ? null : workspaces.get(0).id();
-        String token = jwtService.issueToken(user.getId(), user.getEmail());
-        return new AuthResponse(token, UserDto.from(user), workspaces, activeWorkspaceId);
+        return issueSession(user, workspaces, activeWorkspaceId);
+    }
+
+    @Transactional
+    public AuthSession refresh(String rawRefreshToken) {
+        RefreshTokenService.Rotation rotation = refreshTokenService.rotate(rawRefreshToken);
+        AppUser user = userRepository.findById(rotation.userId())
+                .orElseThrow(() -> ApiException.unauthorized("Session is no longer valid."));
+        List<WorkspaceDto> workspaces = loadWorkspaces(user.getId());
+        UUID activeWorkspaceId = workspaces.isEmpty() ? null : workspaces.get(0).id();
+        String accessToken = jwtService.issueToken(user.getId(), user.getEmail());
+        AuthResponse response = new AuthResponse(UserDto.from(user), workspaces, activeWorkspaceId);
+        return new AuthSession(accessToken, rotation.refreshToken(), response);
+    }
+
+    @Transactional
+    public void logout(String rawRefreshToken) {
+        refreshTokenService.revoke(rawRefreshToken);
     }
 
     /**
@@ -90,7 +112,10 @@ public class AuthService {
      * and seeded snapshots so concurrent visitors never share mutable state.
      */
     @Transactional
-    public AuthResponse demo() {
+    public AuthSession demo() {
+        if (!demoEnabled()) {
+            throw ApiException.forbidden("Demo mode is disabled.");
+        }
         Instant now = Instant.now();
         String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
         String email = "demo-" + suffix + "@demo.rbacauditor.local";
@@ -104,9 +129,8 @@ public class AuthService {
 
         demoService.seedSnapshots(workspace.getId());
 
-        String token = jwtService.issueToken(user.getId(), user.getEmail());
         List<WorkspaceDto> workspaces = List.of(WorkspaceDto.from(workspace, member.getRole()));
-        return new AuthResponse(token, UserDto.from(user), workspaces, workspace.getId());
+        return issueSession(user, workspaces, workspace.getId());
     }
 
     @Transactional(readOnly = true)
@@ -114,6 +138,17 @@ public class AuthService {
         AppUser user = userRepository.findById(userId)
                 .orElseThrow(() -> ApiException.unauthorized("Session is no longer valid."));
         return new MeResponse(UserDto.from(user), loadWorkspaces(userId));
+    }
+
+    public boolean demoEnabled() {
+        return properties.demo() != null && properties.demo().enabled();
+    }
+
+    private AuthSession issueSession(AppUser user, List<WorkspaceDto> workspaces, UUID activeWorkspaceId) {
+        String accessToken = jwtService.issueToken(user.getId(), user.getEmail());
+        String refreshToken = refreshTokenService.issue(user.getId());
+        AuthResponse response = new AuthResponse(UserDto.from(user), workspaces, activeWorkspaceId);
+        return new AuthSession(accessToken, refreshToken, response);
     }
 
     private List<WorkspaceDto> loadWorkspaces(UUID userId) {

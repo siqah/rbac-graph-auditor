@@ -17,5 +17,13 @@ app:
   jwt:
     secret: integration-test-secret-key-that-is-long-enough-1234567890
     expiration-hours: 2
+    refresh-expiration-days: 7
+    require-strong-secret: false
+  cookies:
+    secure: false
+  demo:
+    enabled: true
+  rate-limit:
+    enabled: false
   cors:
     allowed-origins: http://localhost:5173

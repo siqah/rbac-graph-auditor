@@ -50,10 +50,14 @@ public final class AuthDtos {
     }
 
     public record AuthResponse(
-            String token,
             UserDto user,
             List<WorkspaceDto> workspaces,
             UUID activeWorkspaceId
+    ) {
+    }
+
+    public record AuthConfigResponse(
+            boolean demoEnabled
     ) {
     }
 

@@ -1,5 +1,6 @@
 import type {
   AnalysisResponse,
+  AuthConfig,
   AuthResponse,
   DemoLoadResponse,
   DriftReport,
@@ -21,13 +22,42 @@ export class ApiError extends Error {
   }
 }
 
-let authToken: string | null = null;
+export const UNAUTHORIZED_EVENT = 'rbac:unauthorized';
 
-export function setAuthToken(token: string | null): void {
-  authToken = token;
+const AUTH_FLOW_PATHS = [
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/demo',
+  '/api/auth/refresh',
+  '/api/auth/logout',
+  '/api/auth/config',
+];
+
+let refreshPromise: Promise<boolean> | null = null;
+
+function isAuthFlow(path: string): boolean {
+  return AUTH_FLOW_PATHS.some((prefix) => path.startsWith(prefix));
 }
 
-export const UNAUTHORIZED_EVENT = 'rbac:unauthorized';
+/**
+ * Refreshes the session through the HttpOnly refresh cookie. Concurrent 401 responses share
+ * one in-flight request so a rotating refresh token is never consumed twice.
+ */
+function refreshSessionCookie(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = fetch('/api/auth/refresh', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    })
+      .then((response) => response.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
 
 function defaultMessage(status: number): string {
   switch (status) {
@@ -41,35 +71,48 @@ function defaultMessage(status: number): string {
       return 'We could not find what you were looking for.';
     case 413:
       return 'That file is too large. The maximum upload size is 5 MB.';
+    case 429:
+      return 'Too many requests. Please wait a moment and try again.';
     default:
       return 'Something went wrong. Please try again.';
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function send(path: string, options: RequestInit): Promise<Response> {
   const headers = new Headers(options.headers);
-  if (authToken) {
-    headers.set('Authorization', `Bearer ${authToken}`);
-  }
   if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-
-  let response: Response;
   try {
-    response = await fetch(path, { ...options, headers });
+    return await fetch(path, { ...options, headers, credentials: 'include' });
   } catch {
     throw new ApiError('Cannot reach the API server. Check your connection and try again.', 0);
   }
+}
 
+async function readBody(response: Response): Promise<unknown> {
   const contentType = response.headers.get('content-type') ?? '';
-  const isJson = contentType.includes('application/json');
-  let body: unknown = null;
-  if (isJson) {
-    body = await response.json().catch(() => null);
-  } else if (response.status !== 204) {
-    body = await response.text().catch(() => null);
+  if (contentType.includes('application/json')) {
+    return response.json().catch(() => null);
   }
+  if (response.status !== 204) {
+    return response.text().catch(() => null);
+  }
+  return null;
+}
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const authFlow = isAuthFlow(path);
+  let response = await send(path, options);
+
+  if (response.status === 401 && !authFlow) {
+    const refreshed = await refreshSessionCookie();
+    if (refreshed) {
+      response = await send(path, options);
+    }
+  }
+
+  const body = await readBody(response);
 
   if (!response.ok) {
     let message = defaultMessage(response.status);
@@ -81,7 +124,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     } else if (typeof body === 'string' && body.trim().length > 0 && body.length < 300) {
       message = body.trim();
     }
-    if (response.status === 401 && authToken) {
+    if (response.status === 401 && !authFlow) {
       window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT));
     }
     throw new ApiError(message, response.status);
@@ -108,6 +151,10 @@ export interface IngestInput {
 }
 
 export const api = {
+  config(): Promise<AuthConfig> {
+    return request<AuthConfig>('/api/auth/config');
+  },
+
   login(email: string, password: string): Promise<AuthResponse> {
     return request<AuthResponse>('/api/auth/login', {
       method: 'POST',
@@ -124,6 +171,10 @@ export const api = {
 
   demoLogin(): Promise<AuthResponse> {
     return request<AuthResponse>('/api/auth/demo', { method: 'POST' });
+  },
+
+  logout(): Promise<void> {
+    return request<void>('/api/auth/logout', { method: 'POST' });
   },
 
   me(): Promise<MeResponse> {

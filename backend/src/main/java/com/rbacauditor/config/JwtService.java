@@ -35,6 +35,7 @@ public class JwtService {
     public String issueToken(UUID userId, String email) {
         Instant now = Instant.now();
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .subject(userId.toString())
                 .claim("email", email)
                 .issuedAt(Date.from(now))

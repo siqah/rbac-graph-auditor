@@ -2,6 +2,7 @@ package com.rbacauditor.web;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -36,10 +37,15 @@ class ApiIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    private String lastAccessToken;
+    private String lastRefreshToken;
+
     @Test
     void demoWorkspaceSupportsAnalysisDriftSimulationAndTenantIsolation() throws Exception {
         JsonNode demo = postJson("/api/auth/demo", null, null, 200);
-        String token = demo.get("token").asText();
+        String token = lastAccessToken;
+        assertThat(token).isNotBlank();
+        assertThat(demo.has("token")).isFalse();
         String workspaceId = demo.get("activeWorkspaceId").asText();
         assertThat(demo.at("/user/displayName").asText()).isEqualTo("Demo Analyst");
 
@@ -166,7 +172,8 @@ class ApiIntegrationTest {
 
         // Another tenant cannot see or mutate the demo workspace through any endpoint.
         JsonNode other = register("intruder-" + System.nanoTime() + "@example.com", "StrongPass123", "Intruder", "Other Workspace");
-        String otherToken = other.get("token").asText();
+        assertThat(other.has("token")).isFalse();
+        String otherToken = lastAccessToken;
         getJson("/api/snapshots/" + currentId + "/analysis", otherToken, 404);
         getJson("/api/snapshots/" + currentId + "/graph", otherToken, 404);
         getJson("/api/workspaces/" + workspaceId + "/snapshots", otherToken, 404);
@@ -181,7 +188,8 @@ class ApiIntegrationTest {
         String normalizedEmail = email.toLowerCase();
 
         JsonNode registered = register(email, "StrongPass123", "Ada Analyst", "Ada's Workspace");
-        String token = registered.get("token").asText();
+        String token = lastAccessToken;
+        assertThat(token).isNotBlank();
         String workspaceId = registered.get("activeWorkspaceId").asText();
         assertThat(registered.at("/user/email").asText()).isEqualTo(normalizedEmail);
         assertThat(registered.at("/workspaces/0/role").asText()).isEqualTo("OWNER");
@@ -206,7 +214,9 @@ class ApiIntegrationTest {
         JsonNode loggedIn = postJson("/api/auth/login", null, """
                 {"email":"%s","password":"StrongPass123"}
                 """.formatted(email), 200);
-        assertThat(loggedIn.get("token").asText()).isNotBlank();
+        assertThat(lastAccessToken).isNotBlank();
+        assertThat(lastRefreshToken).isNotBlank();
+        assertThat(loggedIn.has("token")).isFalse();
         assertThat(loggedIn.at("/workspaces/0/id").asText()).isEqualTo(workspaceId);
 
         // Bean validation returns descriptive 400 responses.
@@ -273,7 +283,8 @@ class ApiIntegrationTest {
         assertThat(allSnapshots).hasSize(4);
 
         // Drift requires snapshots that belong to the requested workspace.
-        String demoToken = postJson("/api/auth/demo", null, null, 200).get("token").asText();
+        postJson("/api/auth/demo", null, null, 200);
+        String demoToken = lastAccessToken;
         getJson("/api/workspaces/" + workspaceId + "/drift?base=" + jsonSnapshotId + "&compare=" + jsonSnapshotId, demoToken, 404);
         getJson("/api/workspaces/" + workspaceId + "/drift?base=" + jsonSnapshotId + "&compare=" + jsonSnapshotId, token, 200);
     }
@@ -291,10 +302,13 @@ class ApiIntegrationTest {
     private JsonNode upload(String token, String workspaceId, String filename, String contentType, String label,
                             String content, int expectedStatus) throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", filename, contentType, content.getBytes(StandardCharsets.UTF_8));
-        MvcResult result = mockMvc.perform(multipart(HttpMethod.POST, "/api/workspaces/{workspaceId}/snapshots", workspaceId)
-                        .file(file)
-                        .param("label", label)
-                        .header("Authorization", "Bearer " + token))
+        MockHttpServletRequestBuilder request = multipart(HttpMethod.POST, "/api/workspaces/{workspaceId}/snapshots", workspaceId)
+                .file(file)
+                .param("label", label);
+        if (token != null) {
+            request.cookie(new Cookie("rbac_access", token));
+        }
+        MvcResult result = mockMvc.perform(request)
                 .andExpect(status().is(expectedStatus))
                 .andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString());
@@ -303,7 +317,7 @@ class ApiIntegrationTest {
     private JsonNode getJson(String url, String token, int expectedStatus) throws Exception {
         MockHttpServletRequestBuilder request = get(url);
         if (token != null) {
-            request.header("Authorization", "Bearer " + token);
+            request.cookie(new Cookie("rbac_access", token));
         }
         MvcResult result = mockMvc.perform(request)
                 .andExpect(status().is(expectedStatus))
@@ -314,7 +328,7 @@ class ApiIntegrationTest {
     private JsonNode postJson(String url, String token, String body, int expectedStatus) throws Exception {
         MockHttpServletRequestBuilder request = post(url).contentType(MediaType.APPLICATION_JSON);
         if (token != null) {
-            request.header("Authorization", "Bearer " + token);
+            request.cookie(new Cookie("rbac_access", token));
         }
         if (body != null) {
             request.content(body);
@@ -322,8 +336,25 @@ class ApiIntegrationTest {
         MvcResult result = mockMvc.perform(request)
                 .andExpect(status().is(expectedStatus))
                 .andReturn();
+        captureSessionCookies(result);
         String content = result.getResponse().getContentAsString();
         return content.isBlank() ? objectMapper.nullNode() : objectMapper.readTree(content);
+    }
+
+    private void captureSessionCookies(MvcResult result) {
+        for (String header : result.getResponse().getHeaders("Set-Cookie")) {
+            if (header.startsWith("rbac_access=")) {
+                lastAccessToken = cookieValue(header);
+            } else if (header.startsWith("rbac_refresh=")) {
+                lastRefreshToken = cookieValue(header);
+            }
+        }
+    }
+
+    private String cookieValue(String setCookieHeader) {
+        int start = setCookieHeader.indexOf('=') + 1;
+        int end = setCookieHeader.indexOf(';');
+        return end > start ? setCookieHeader.substring(start, end) : setCookieHeader.substring(start);
     }
 
     private JsonNode findEdge(JsonNode graph, String source, String target) {

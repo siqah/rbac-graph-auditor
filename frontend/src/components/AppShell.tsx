@@ -117,7 +117,9 @@ export function AppShell() {
           </p>
           <button
             type="button"
-            onClick={() => logout()}
+            onClick={() => {
+              void logout();
+            }}
             className="mt-5 inline-flex h-9 items-center gap-2 rounded border border-line bg-paper px-4 text-sm font-medium text-ink-900 transition-colors hover:border-line-strong hover:bg-raised"
           >
             Sign out
@@ -207,8 +209,7 @@ export function AppShell() {
           <button
             type="button"
             onClick={() => {
-              logout();
-              navigate('/');
+              void logout().then(() => navigate('/'));
             }}
             className="rounded px-2 py-1.5 font-mono text-[9.5px] uppercase tracking-[0.08em] text-ink-500 transition-colors hover:bg-mist hover:text-ink-950"
             title="Sign out"

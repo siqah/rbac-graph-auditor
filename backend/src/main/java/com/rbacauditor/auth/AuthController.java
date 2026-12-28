@@ -1,10 +1,14 @@
 package com.rbacauditor.auth;
 
+import com.rbacauditor.auth.dto.AuthDtos.AuthConfigResponse;
 import com.rbacauditor.auth.dto.AuthDtos.AuthResponse;
 import com.rbacauditor.auth.dto.AuthDtos.LoginRequest;
 import com.rbacauditor.auth.dto.AuthDtos.MeResponse;
 import com.rbacauditor.auth.dto.AuthDtos.RegisterRequest;
+import com.rbacauditor.common.ApiException;
 import com.rbacauditor.config.AuthPrincipal;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,28 +24,62 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final AuthCookieService cookieService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, AuthCookieService cookieService) {
         this.authService = authService;
+        this.cookieService = cookieService;
     }
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(authService.register(request));
+    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request,
+                                                 HttpServletResponse response) {
+        return respondWithSession(HttpStatus.CREATED, authService.register(request), response);
     }
 
     @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request);
+    public AuthResponse login(@Valid @RequestBody LoginRequest request, HttpServletResponse response) {
+        return respondWithSession(HttpStatus.OK, authService.login(request), response).getBody();
     }
 
     @PostMapping("/demo")
-    public AuthResponse demo() {
-        return authService.demo();
+    public AuthResponse demo(HttpServletResponse response) {
+        return respondWithSession(HttpStatus.OK, authService.demo(), response).getBody();
+    }
+
+    @PostMapping("/refresh")
+    public AuthResponse refresh(HttpServletRequest request, HttpServletResponse response) {
+        String refreshToken = cookieService.readRefreshToken(request);
+        try {
+            AuthSession session = authService.refresh(refreshToken);
+            cookieService.setAuthCookies(response, session.accessToken(), session.refreshToken());
+            return session.response();
+        } catch (ApiException ex) {
+            cookieService.clearAuthCookies(response);
+            throw ex;
+        }
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
+        authService.logout(cookieService.readRefreshToken(request));
+        cookieService.clearAuthCookies(response);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/config")
+    public AuthConfigResponse config() {
+        return new AuthConfigResponse(authService.demoEnabled());
     }
 
     @GetMapping("/me")
     public MeResponse me(@AuthenticationPrincipal AuthPrincipal principal) {
         return authService.me(principal.userId());
+    }
+
+    private ResponseEntity<AuthResponse> respondWithSession(HttpStatus status, AuthSession session,
+                                                             HttpServletResponse response) {
+        cookieService.setAuthCookies(response, session.accessToken(), session.refreshToken());
+        return ResponseEntity.status(status).body(session.response());
     }
 }

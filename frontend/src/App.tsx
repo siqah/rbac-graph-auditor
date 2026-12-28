@@ -16,6 +16,15 @@ import { SnapshotsPage } from './pages/SnapshotsPage';
 function RequireAuth({ children }: { children: ReactNode }) {
   const { status } = useAuth();
   const location = useLocation();
+  if (status === 'checking') {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-canvas">
+        <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-400">
+          Restoring session…
+        </span>
+      </div>
+    );
+  }
   if (status !== 'authenticated') {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
