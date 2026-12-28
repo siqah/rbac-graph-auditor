@@ -96,7 +96,7 @@ const STACK: Array<{ layer: string; tech: string; copy: string }> = [
   {
     layer: 'API',
     tech: 'Java 21 · Spring Boot 3.5',
-    copy: 'Stateless JWT auth, workspace-scoped tenancy and strict validation on every ingest.',
+    copy: 'HttpOnly cookie sessions with rotating refresh tokens, workspace-scoped tenancy and strict validation on every ingest.',
   },
   {
     layer: 'Storage',
@@ -282,7 +282,7 @@ function HeroVisual() {
 /* -------------------------------------------------------------------------- */
 
 export function LandingPage() {
-  const { status, startDemo } = useAuth();
+  const { status, startDemo, demoEnabled } = useAuth();
   const navigate = useNavigate();
   const [launching, setLaunching] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -291,6 +291,10 @@ export function LandingPage() {
   const handleLaunch = async () => {
     if (authenticated) {
       navigate('/app');
+      return;
+    }
+    if (!demoEnabled) {
+      navigate('/register');
       return;
     }
     setLaunching(true);
@@ -356,9 +360,15 @@ export function LandingPage() {
                 >
                   Sign in
                 </Link>
-                <Button size="sm" loading={launching} onClick={handleLaunch}>
-                  {launching ? 'Building…' : 'Launch demo'}
-                </Button>
+                {demoEnabled ? (
+                  <Button size="sm" loading={launching} onClick={handleLaunch}>
+                    {launching ? 'Building…' : 'Launch demo'}
+                  </Button>
+                ) : (
+                  <Link to="/register" className={buttonClass('primary', 'sm')}>
+                    Create account
+                  </Link>
+                )}
               </>
             )}
           </div>
@@ -391,18 +401,24 @@ export function LandingPage() {
               </p>
 
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <Button
-                  size="lg"
-                  loading={launching}
-                  onClick={handleLaunch}
-                  className="w-full sm:w-auto"
-                >
-                  {launching
-                    ? 'Building 60-node workspace…'
-                    : authenticated
-                      ? 'Open your console'
-                      : 'Launch live demo — 60 nodes'}
-                </Button>
+                {!authenticated && !demoEnabled ? (
+                  <Link to="/register" className={buttonClass('primary', 'lg', 'w-full sm:w-auto')}>
+                    Create a workspace
+                  </Link>
+                ) : (
+                  <Button
+                    size="lg"
+                    loading={launching}
+                    onClick={handleLaunch}
+                    className="w-full sm:w-auto"
+                  >
+                    {launching
+                      ? 'Building 60-node workspace…'
+                      : authenticated
+                        ? 'Open your console'
+                        : 'Launch live demo — 60 nodes'}
+                  </Button>
+                )}
                 <a
                   href="#method"
                   className={buttonClass('secondary', 'lg', 'w-full sm:w-auto')}
@@ -414,7 +430,9 @@ export function LandingPage() {
               <div className="mt-3.5 max-w-[540px] text-[12.5px] leading-relaxed text-ink-400">
                 {authenticated
                   ? 'Your session is active. Pick up where you left off.'
-                  : 'No signup required. Every demo session gets a private, isolated workspace with two snapshots.'}
+                  : demoEnabled
+                    ? 'No signup required. Every demo session gets a private, isolated workspace with two snapshots.'
+                    : 'Sign in or create a workspace to upload and analyze your own IAM exports.'}
               </div>
 
               {error ? (
@@ -519,7 +537,7 @@ export function LandingPage() {
               </p>
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 <Button loading={launching} onClick={handleLaunch}>
-                  {authenticated ? 'Open the console' : 'Try it on the demo'}
+                  {authenticated ? 'Open the console' : demoEnabled ? 'Try it on the demo' : 'Create a workspace'}
                 </Button>
                 <Link to="/register" className={buttonClass('ghost', 'md')}>
                   Create a workspace
@@ -636,13 +654,21 @@ export function LandingPage() {
               </div>
 
               <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <Button size="lg" loading={launching} onClick={handleLaunch}>
-                  {authenticated ? 'Open the demo in your console' : 'Load the demo workspace'}
-                </Button>
+                {demoEnabled ? (
+                  <Button size="lg" loading={launching} onClick={handleLaunch}>
+                    {authenticated ? 'Open the demo in your console' : 'Load the demo workspace'}
+                  </Button>
+                ) : (
+                  <Link to="/register" className={buttonClass('primary', 'lg')}>
+                    Create a workspace
+                  </Link>
+                )}
                 <span className="text-[12px] leading-relaxed text-ink-400">
                   {authenticated
                     ? 'Uses your active workspace.'
-                    : 'Creates a fresh workspace · under a second'}
+                    : demoEnabled
+                      ? 'Creates a fresh workspace · under a second'
+                      : 'Demo mode is disabled on this deployment.'}
                 </span>
               </div>
               {error ? (

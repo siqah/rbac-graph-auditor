@@ -32,7 +32,7 @@ public record AppProperties(Jwt jwt, Cors cors, Cookies cookies, Demo demo, Rate
             Limit register,
             Limit demo
     ) {
-        public record Limit(int maxRequests, Duration window) {
+        public record Limit(int limit, Duration window) {
         }
     }
 }

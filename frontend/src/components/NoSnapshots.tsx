@@ -1,19 +1,26 @@
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { useShell } from '../lib/shell';
 import { errorMessage } from '../lib/utils';
 import { Button, Notice, buttonClass } from './ui';
 
 export function NoSnapshots({
   title = 'This workspace has no snapshots yet',
-  description = 'Load the 60-node Northwind Logistics enterprise demo — a baseline and a post-change snapshot designed to show drift — or upload your own IAM export as JSON or CSV.',
+  description,
 }: {
   title?: string;
   description?: string;
 }) {
+  const { demoEnabled } = useAuth();
   const { workspace, selectSnapshot } = useShell();
   const queryClient = useQueryClient();
+  const copy =
+    description ??
+    (demoEnabled
+      ? 'Load the 60-node Northwind Logistics enterprise demo — a baseline and a post-change snapshot designed to show drift — or upload your own IAM export as JSON or CSV.'
+      : 'Upload your own IAM export as JSON or CSV to start analyzing escalation paths, blast radius and drift.');
 
   const demoMutation = useMutation({
     mutationFn: () => api.loadDemo(workspace.id),
@@ -35,20 +42,22 @@ export function NoSnapshots({
         <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.025em] text-ink-950 sm:text-[26px]">
           {title}
         </h2>
-        <p className="mx-auto mt-3 max-w-xl text-[13.5px] leading-relaxed text-ink-500">{description}</p>
+        <p className="mx-auto mt-3 max-w-xl text-[13.5px] leading-relaxed text-ink-500">{copy}</p>
 
         <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <Button
-            size="lg"
-            loading={demoMutation.isPending}
-            onClick={() => demoMutation.mutate()}
-            className="w-full sm:w-auto"
-          >
-            {demoMutation.isPending ? 'Seeding demo workspace…' : 'Load 60-node enterprise demo'}
-          </Button>
+          {demoEnabled ? (
+            <Button
+              size="lg"
+              loading={demoMutation.isPending}
+              onClick={() => demoMutation.mutate()}
+              className="w-full sm:w-auto"
+            >
+              {demoMutation.isPending ? 'Seeding demo workspace…' : 'Load 60-node enterprise demo'}
+            </Button>
+          ) : null}
           <Link
             to="/app/snapshots#upload"
-            className={buttonClass('secondary', 'lg', 'w-full sm:w-auto')}
+            className={buttonClass(demoEnabled ? 'secondary' : 'primary', 'lg', 'w-full sm:w-auto')}
           >
             Upload JSON or CSV
           </Link>

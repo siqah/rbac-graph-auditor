@@ -16,6 +16,7 @@ import {
   buttonClass,
 } from '../components/ui';
 import { api } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { SEVERITY_META, edgeTripleKey, edgeTypeLabel } from '../lib/presentation';
 import { useShell } from '../lib/shell';
 import type { DriftEdge, DriftFinding, DriftReport, DriftSummary, Snapshot } from '../lib/types';
@@ -640,6 +641,7 @@ function DriftResults({
 export function DriftPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { demoEnabled } = useAuth();
   const {
     workspace,
     snapshots,
@@ -735,7 +737,11 @@ export function DriftPage() {
         />
         <NoSnapshots
           title="Drift needs two snapshots"
-          description="This workspace has no snapshots yet. Load the 60-node enterprise demo to get a baseline and a post-change snapshot, or upload two exports of your own."
+          description={
+            demoEnabled
+              ? 'This workspace has no snapshots yet. Load the 60-node enterprise demo to get a baseline and a post-change snapshot, or upload two exports of your own.'
+              : 'This workspace has no snapshots yet. Upload two exports of your own to compare them.'
+          }
         />
       </div>
     );
@@ -751,11 +757,13 @@ export function DriftPage() {
         />
         <EmptyState
           title="Drift needs two snapshots"
-          description={`This workspace has ${pluralize(snapshots.length, 'snapshot')}. Add the enterprise demo pair — a baseline and a post-change snapshot — or upload another export to compare against ${snapshots[0].label}.`}
+          description={`This workspace has ${pluralize(snapshots.length, 'snapshot')}. ${demoEnabled ? 'Add the enterprise demo pair — a baseline and a post-change snapshot — or upload' : 'Upload'} another export to compare against ${snapshots[0].label}.`}
         >
-          <Button loading={demoMutation.isPending} onClick={() => demoMutation.mutate()}>
-            {demoMutation.isPending ? 'Seeding demo snapshots…' : 'Load enterprise demo pair'}
-          </Button>
+          {demoEnabled ? (
+            <Button loading={demoMutation.isPending} onClick={() => demoMutation.mutate()}>
+              {demoMutation.isPending ? 'Seeding demo snapshots…' : 'Load enterprise demo pair'}
+            </Button>
+          ) : null}
           <Link to="/app/snapshots#upload" className={buttonClass('secondary', 'md')}>
             Upload a snapshot
           </Link>

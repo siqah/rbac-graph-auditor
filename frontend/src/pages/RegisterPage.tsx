@@ -6,7 +6,7 @@ import { useAuth } from '../lib/auth';
 import { errorMessage } from '../lib/utils';
 
 export function RegisterPage() {
-  const { status, register, startDemo } = useAuth();
+  const { status, register, startDemo, demoEnabled } = useAuth();
   const navigate = useNavigate();
 
   const [displayName, setDisplayName] = useState('');
@@ -75,8 +75,9 @@ export function RegisterPage() {
         Start auditing access graphs
       </h1>
       <p className="mt-2.5 text-[13.5px] leading-relaxed text-ink-500">
-        Your workspace is private to your account. Upload JSON or CSV IAM exports, or seed the enterprise demo in one
-        click once you’re in.
+        {demoEnabled
+          ? 'Your workspace is private to your account. Upload JSON or CSV IAM exports, or seed the enterprise demo in one click once you’re in.'
+          : 'Your workspace is private to your account. Upload JSON or CSV IAM exports to analyze them immediately.'}
       </p>
 
       {error ? (
@@ -165,21 +166,25 @@ export function RegisterPage() {
         </Button>
       </form>
 
-      <div className="my-5 flex items-center gap-3">
-        <span className="h-px flex-1 bg-line" />
-        <span className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink-400">or</span>
-        <span className="h-px flex-1 bg-line" />
-      </div>
+      {demoEnabled ? (
+        <>
+          <div className="my-5 flex items-center gap-3">
+            <span className="h-px flex-1 bg-line" />
+            <span className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink-400">or</span>
+            <span className="h-px flex-1 bg-line" />
+          </div>
 
-      <Button
-        variant="secondary"
-        size="lg"
-        loading={demoLoading}
-        onClick={handleDemo}
-        className="w-full"
-      >
-        {demoLoading ? 'Building demo workspace…' : 'Skip signup — launch the demo'}
-      </Button>
+          <Button
+            variant="secondary"
+            size="lg"
+            loading={demoLoading}
+            onClick={handleDemo}
+            className="w-full"
+          >
+            {demoLoading ? 'Building demo workspace…' : 'Skip signup — launch the demo'}
+          </Button>
+        </>
+      ) : null}
 
       <p className="mt-7 text-center text-[13px] text-ink-500">
         Already have an account?{' '}

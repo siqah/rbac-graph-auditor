@@ -1,5 +1,7 @@
 package com.rbacauditor.demo;
 
+import com.rbacauditor.common.ApiException;
+import com.rbacauditor.config.AppProperties;
 import com.rbacauditor.demo.DemoDataFactory.DemoDataset;
 import com.rbacauditor.snapshot.SnapshotDtos.IngestResponse;
 import com.rbacauditor.snapshot.SnapshotDtos.SnapshotDto;
@@ -23,21 +25,27 @@ public class DemoService {
     private final DemoDataFactory demoDataFactory;
     private final SnapshotService snapshotService;
     private final WorkspaceAccessService workspaceAccessService;
+    private final AppProperties properties;
 
     public DemoService(DemoDataFactory demoDataFactory,
                        SnapshotService snapshotService,
-                       WorkspaceAccessService workspaceAccessService) {
+                       WorkspaceAccessService workspaceAccessService,
+                       AppProperties properties) {
         this.demoDataFactory = demoDataFactory;
         this.snapshotService = snapshotService;
         this.workspaceAccessService = workspaceAccessService;
+        this.properties = properties;
     }
 
     /**
      * Seeds the baseline and post-change demo snapshots into an existing workspace.
-     * The caller must be a workspace member.
+     * The caller must be a workspace member and demo mode must be enabled.
      */
     @Transactional
     public List<SnapshotDto> loadIntoWorkspace(UUID workspaceId, UUID userId) {
+        if (properties.demo() == null || !properties.demo().enabled()) {
+            throw ApiException.forbidden("Demo mode is disabled.");
+        }
         workspaceAccessService.requireWorkspace(workspaceId, userId);
         return seedSnapshots(workspaceId);
     }

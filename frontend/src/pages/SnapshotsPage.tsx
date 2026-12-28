@@ -17,6 +17,7 @@ import {
   inputClass,
 } from '../components/ui';
 import { api } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import {
   EDGE_TYPE_LABEL,
   NODE_TYPE_META,
@@ -148,6 +149,7 @@ function GuideCard({
 }
 
 export function SnapshotsPage() {
+  const { demoEnabled } = useAuth();
   const { workspace, snapshots, selectedSnapshotId, selectSnapshot } = useShell();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -286,7 +288,9 @@ export function SnapshotsPage() {
       <PageHeader
         eyebrow={`Snapshots · ${workspace.name}`}
         title="Snapshots & ingest"
-        description="Upload JSON or CSV IAM exports, seed the enterprise demo, and choose which snapshot powers the overview, graph explorer and findings."
+        description={demoEnabled
+          ? 'Upload JSON or CSV IAM exports, seed the enterprise demo, and choose which snapshot powers the overview, graph explorer and findings.'
+          : 'Upload JSON or CSV IAM exports and choose which snapshot powers the overview, graph explorer and findings.'}
         actions={
           activeSnapshot ? (
             <Link to="/app/graph" className={buttonClass('secondary', 'sm')}>
@@ -404,14 +408,19 @@ export function SnapshotsPage() {
 
       {snapshots.length === 0 ? (
         <Notice tone="info" title="No snapshots in this workspace yet">
-          Start with the enterprise demo on the right to explore every feature instantly, or upload your own JSON or
-          CSV export on the left.
+          {demoEnabled
+            ? 'Start with the enterprise demo on the right to explore every feature instantly, or upload your own JSON or CSV export on the left.'
+            : 'Upload a JSON or CSV export to create and analyze your first snapshot.'}
         </Notice>
       ) : null}
 
       <div className="grid items-start gap-5 lg:grid-cols-12">
         {/* Upload */}
-        <section ref={uploadRef} id="upload" className="panel scroll-mt-24 p-5 sm:p-6 lg:col-span-7">
+        <section
+          ref={uploadRef}
+          id="upload"
+          className={cn('panel scroll-mt-24 p-5 sm:p-6', demoEnabled ? 'lg:col-span-7' : 'lg:col-span-12')}
+        >
           <div className="border-b border-line pb-4">
             <div className="eyebrow">Ingest</div>
             <h2 className="mt-1.5 text-[17px] font-semibold tracking-[-0.02em] text-ink-950">
@@ -562,6 +571,7 @@ export function SnapshotsPage() {
         </section>
 
         {/* Demo */}
+        {demoEnabled ? (
         <section className="panel relative overflow-hidden p-5 sm:p-6 lg:col-span-5">
           <div className="flex items-start justify-between gap-3 border-b border-line pb-4">
             <div className="eyebrow">Enterprise demo dataset</div>
@@ -605,6 +615,7 @@ export function SnapshotsPage() {
             </Notice>
           ) : null}
         </section>
+        ) : null}
       </div>
 
       {/* Snapshot list */}
@@ -626,7 +637,9 @@ export function SnapshotsPage() {
         {snapshots.length === 0 ? (
           <EmptyState
             title="No snapshots stored yet"
-            description="Load the enterprise demo or upload a JSON/CSV export above — it will show up here within a second."
+            description={demoEnabled
+              ? 'Load the enterprise demo or upload a JSON/CSV export above — it will show up here within a second.'
+              : 'Upload a JSON/CSV export above — it will show up here within a second.'}
             className="mt-5 border-0 bg-transparent py-8"
           />
         ) : (
