@@ -1,34 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import {
-  ArrowDown,
-  ArrowRight,
-  ArrowUpRight,
-  Boxes,
-  Crown,
-  Database,
-  FileJson,
-  FlaskConical,
-  GitBranch,
-  GitCompareArrows,
-  Layers,
-  Network,
-  Radar,
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
-  Upload,
-  type LucideIcon,
-} from 'lucide-react';
 import { Logo, LogoMark } from '../components/Logo';
 import { Button, Notice, buttonClass } from '../components/ui';
 import { useAuth } from '../lib/auth';
-import {
-  NODE_TYPE_META,
-  SEVERITY_META,
-  edgeTypeLabel,
-} from '../lib/presentation';
-import type { EdgeType, NodeType, Sensitivity } from '../lib/types';
+import { NODE_TYPE_META, NODE_TYPE_ORDER, edgeTypeLabel } from '../lib/presentation';
+import type { EdgeType, NodeType } from '../lib/types';
 import { cn } from '../lib/utils';
 
 /* -------------------------------------------------------------------------- */
@@ -39,34 +15,25 @@ const HERO_CHAIN: Array<{
   label: string;
   id: string;
   type: NodeType;
-  sensitivity: Sensitivity;
   badge?: string;
 }> = [
-  { label: 'Tom Becker', id: 'user:qa_tom', type: 'USER', sensitivity: 'LOW', badge: 'start' },
-  { label: 'Quality Assurance', id: 'group:qa', type: 'GROUP', sensitivity: 'LOW' },
-  { label: 'Staging Operations', id: 'role:staging_ops', type: 'ROLE', sensitivity: 'MEDIUM' },
-  { label: 'Assume Prod DB Admin', id: 'policy:AssumeRole', type: 'POLICY', sensitivity: 'MEDIUM' },
-  { label: 'Production DB Admin', id: 'role:prod_db_admin', type: 'ROLE', sensitivity: 'CRITICAL', badge: 'target' },
+  { label: 'Tom Becker', id: 'user:qa_tom', type: 'USER', badge: 'start' },
+  { label: 'Quality Assurance', id: 'group:qa', type: 'GROUP' },
+  { label: 'Staging Operations', id: 'role:staging_ops', type: 'ROLE' },
+  { label: 'Assume Prod DB Admin', id: 'policy:AssumeRole', type: 'POLICY' },
+  { label: 'Production DB Admin', id: 'role:prod_db_admin', type: 'ROLE', badge: 'target' },
 ];
 const HERO_EDGES: EdgeType[] = ['MEMBER_OF', 'MEMBER_OF', 'GRANTS', 'ASSUMES'];
 
-interface Pillar {
+const PILLARS: Array<{
   index: string;
-  icon: LucideIcon;
-  color: string;
-  soft: string;
   title: string;
   copy: string;
   complexity: string;
   algorithm: string;
-}
-
-const PILLARS: Pillar[] = [
+}> = [
   {
     index: '01',
-    icon: GitBranch,
-    color: '#22d3ee',
-    soft: 'rgba(34,211,238,0.12)',
     title: 'Privilege escalation paths',
     copy: 'A breadth-first search from every identity proves the shortest chain to each privileged role and sensitive resource — an ordered list of edges you can hand to an auditor, not a vague risk score.',
     complexity: 'O(U · (V + E))',
@@ -74,9 +41,6 @@ const PILLARS: Pillar[] = [
   },
   {
     index: '02',
-    icon: RefreshCw,
-    color: '#fbbf24',
-    soft: 'rgba(251,191,36,0.12)',
     title: 'Circular inheritance',
     copy: 'Tarjan’s strongly connected components find roles that assume each other, including self-loops. Naive policy evaluators can loop forever while permissions silently compound around the cycle.',
     complexity: 'O(V + E)',
@@ -84,9 +48,6 @@ const PILLARS: Pillar[] = [
   },
   {
     index: '03',
-    icon: Crown,
-    color: '#a78bfa',
-    soft: 'rgba(167,139,250,0.12)',
     title: 'Shadow admins & blast radius',
     copy: 'Depth-first reachability ranks every identity by the resources it can touch, breaks exposure down by sensitivity, and flags shadow admins who reach at least 60% of all critical resources.',
     complexity: 'O(U · (V + E))',
@@ -94,77 +55,58 @@ const PILLARS: Pillar[] = [
   },
 ];
 
-interface Step {
+const STEPS: Array<{
   number: string;
-  icon: LucideIcon;
   title: string;
   copy: string;
   tags: string[];
-}
-
-const STEPS: Step[] = [
+}> = [
   {
     number: '01',
-    icon: Upload,
     title: 'Ingest the raw export',
     copy: 'Drop in JSON or CSV up to 5 MB. Typed ids infer node types, missing endpoints are auto-created with warnings, and duplicates are skipped — never silently merged.',
     tags: ['JSON', 'CSV', 'Validation', 'Warnings'],
   },
   {
     number: '02',
-    icon: Radar,
     title: 'Run the graph analyzer',
     copy: 'BFS finds shortest escalation proofs, Tarjan SCC flags circular inheritance, DFS ranks blast radius, and the shadow-admin rule runs on the same traversal with zero external services.',
     tags: ['BFS', 'Tarjan SCC', 'DFS', 'Shadow admins'],
   },
   {
     number: '03',
-    icon: FlaskConical,
     title: 'Test a fix before you ship it',
     copy: 'Pick any edge and remove it in memory. The full analysis re-runs instantly: resolved and introduced findings, plus per-identity blast-radius deltas. Nothing is persisted.',
     tags: ['What-if', 'No writes', 'Blast-radius deltas'],
   },
   {
     number: '04',
-    icon: GitCompareArrows,
     title: 'Diff snapshots for drift',
     copy: 'Compare any two snapshots. Every new finding is paired with the added edges on its proof path; every resolved finding with the edge that was removed. Matching is by hashed finding keys.',
     tags: ['Added edges', 'Removed edges', 'New vs resolved'],
   },
 ];
 
-const STACK: Array<{ icon: LucideIcon; layer: string; tech: string; copy: string; color: string; soft: string }> = [
+const STACK: Array<{ layer: string; tech: string; copy: string }> = [
   {
-    icon: Network,
     layer: 'Graph engine',
     tech: 'Custom Java · BFS · Tarjan SCC · DFS',
     copy: 'Dependency-free analyzer with deterministic ordering and documented complexity bounds.',
-    color: '#22d3ee',
-    soft: 'rgba(34,211,238,0.12)',
   },
   {
-    icon: Layers,
     layer: 'API',
     tech: 'Java 21 · Spring Boot 3.5',
     copy: 'Stateless JWT auth, workspace-scoped tenancy and strict validation on every ingest.',
-    color: '#a78bfa',
-    soft: 'rgba(167,139,250,0.12)',
   },
   {
-    icon: Database,
     layer: 'Storage',
     tech: 'PostgreSQL · Flyway · JSONB',
     copy: 'Snapshots, typed edges and persisted proof paths; stable finding keys power drift and simulation.',
-    color: '#34d399',
-    soft: 'rgba(52,211,153,0.12)',
   },
   {
-    icon: Boxes,
     layer: 'Interface',
     tech: 'React 18 · React Flow · TanStack Query',
-    copy: 'Dagre-layered graph explorer with click-to-highlight proofs, what-if edge removal and snapshot diffs.',
-    color: '#fb7185',
-    soft: 'rgba(251,113,133,0.12)',
+    copy: 'Layered graph explorer with click-to-highlight proofs, what-if edge removal and snapshot diffs.',
   },
 ];
 
@@ -175,168 +117,161 @@ const DEMO_ADDED_EDGES: Array<{ from: string; to: string; type: EdgeType }> = [
 ];
 const DEMO_REMOVED_EDGE = { from: 'role:staging_ops', to: 'role:deployer', type: 'ASSUMES' as EdgeType };
 
+const DEMO_STATS: Array<{ value: string; label: string; sub: string }> = [
+  {
+    value: '+20',
+    label: 'new critical escalation paths',
+    sub: '0 new high paths',
+  },
+  {
+    value: '65',
+    label: 'critical escalation paths',
+    sub: '45 in the baseline',
+  },
+  {
+    value: '−1',
+    label: 'circular inheritance resolved',
+    sub: 'staging_ops ⇄ deployer',
+  },
+  {
+    value: '9',
+    label: 'shadow admins',
+    sub: 'reach ≥ 3 of 5 critical resources',
+  },
+  {
+    value: '110',
+    label: 'findings persist unchanged',
+    sub: 'of 130 in the post-change snapshot',
+  },
+  {
+    value: '60 · 68',
+    label: 'nodes · edges',
+    sub: '14 identities · 16 resources',
+  },
+];
+
 /* -------------------------------------------------------------------------- */
-/* Hero visual                                                                */
+/* Hero proof sheet                                                           */
 /* -------------------------------------------------------------------------- */
 
-function HeroChainNode({ node }: { node: (typeof HERO_CHAIN)[number] }) {
+function HeroChainNode({
+  node,
+  last,
+}: {
+  node: (typeof HERO_CHAIN)[number];
+  last: boolean;
+}) {
   const meta = NODE_TYPE_META[node.type];
-  const Icon = meta.icon;
   const isTarget = node.badge === 'target';
   return (
     <div
       className={cn(
-        'flex items-center gap-2.5 rounded-xl border bg-ink-850/90 px-2.5 py-2 transition sm:px-3',
-        isTarget ? 'border-rose-400/35 shadow-[0_0_28px_-12px_rgba(251,113,133,0.55)]' : 'border-white/[0.07]',
+        'flex items-center gap-3 rounded border px-3 py-2.5',
+        isTarget ? 'border-ink-950 bg-raised' : 'border-line bg-canvas',
       )}
     >
       <span
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.05]"
-        style={{ backgroundColor: meta.soft, color: meta.color }}
+        className="flex h-7 w-8 shrink-0 items-center justify-center rounded-sm border border-line bg-paper font-mono text-[9px] font-semibold tracking-[0.06em]"
+        style={{ color: isTarget ? '#17150F' : meta.color }}
+        aria-hidden="true"
       >
-        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+        {meta.code}
       </span>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="truncate text-[12.5px] font-medium text-slate-100">{node.label}</span>
-          {node.badge ? (
-            <span
-              className={cn(
-                'hidden shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-[8.5px] uppercase tracking-wider sm:inline',
-                isTarget
-                  ? 'border-rose-400/30 bg-rose-500/10 text-rose-200'
-                  : 'border-white/10 bg-white/[0.05] text-slate-300',
-              )}
-            >
-              {node.badge}
+        <div className="flex items-baseline gap-2">
+          <span className="truncate text-[12.5px] font-medium leading-tight text-ink-950">
+            {node.label}
+          </span>
+          {node.badge === 'start' ? (
+            <span className="shrink-0 font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-400">
+              start
             </span>
           ) : null}
         </div>
-        <div className="truncate font-mono text-[10px] text-slate-500">{node.id}</div>
+        <div className="mt-1 truncate font-mono text-[10px] leading-none text-ink-400">
+          {node.id}
+        </div>
       </div>
-      <span className="hidden shrink-0 font-mono text-[9px] uppercase tracking-wider text-slate-500 sm:inline">
-        {meta.label}
-      </span>
+      {isTarget ? (
+        <span className="shrink-0 rounded-sm bg-ink-950 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase leading-none tracking-[0.1em] text-paper">
+          Critical
+        </span>
+      ) : (
+        <span className="hidden shrink-0 font-mono text-[9px] uppercase tracking-[0.08em] text-ink-400 sm:inline">
+          {last ? 'sink' : meta.label}
+        </span>
+      )}
     </div>
   );
 }
 
 function HeroVisual() {
-  const criticalColor = SEVERITY_META.CRITICAL.color;
   return (
-    <div className="relative mx-auto w-full max-w-[480px] px-2 py-7 sm:px-6">
-      <div
-        className="pointer-events-none absolute inset-6 rounded-full bg-accent-400/[0.12] blur-3xl"
-        aria-hidden="true"
-      />
-
-      <div className="relative rounded-[26px] border border-white/10 bg-ink-900/85 p-4 shadow-panel backdrop-blur-xl sm:p-5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="flex gap-1" aria-hidden="true">
-              <span className="h-1.5 w-1.5 rounded-full bg-slate-600" />
-              <span className="h-1.5 w-1.5 rounded-full bg-slate-600" />
-              <span className="h-1.5 w-1.5 rounded-full bg-accent-400/70" />
-            </span>
-            <span className="truncate font-mono text-[10px] text-slate-500">prod-2026-12-27 (post-change)</span>
-          </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-rose-400/30 bg-rose-500/10 px-2 py-0.5 font-mono text-[9px] font-medium uppercase tracking-wider text-rose-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
+    <div className="w-full">
+      <figure className="panel overflow-hidden">
+        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
+          <span className="truncate font-mono text-[10px] text-ink-400">
+            prod-2026-12-27 (post-change)
+          </span>
+          <span className="shrink-0 rounded-sm bg-ink-950 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase leading-none tracking-[0.1em] text-paper">
             Critical
           </span>
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-2">
-          <div>
-            <div className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-accent-300/80">
+        <div className="px-4 py-5 sm:px-5">
+          <figcaption>
+            <div className="font-mono text-[9.5px] font-medium uppercase tracking-[0.16em] text-ink-400">
               Shortest escalation proof
             </div>
-            <div className="mt-0.5 text-[15px] font-semibold tracking-tight text-white">
-              Tom Becker → Production DB Admin
+            <div className="mt-1.5 text-[18px] font-semibold leading-snug tracking-[-0.02em] text-ink-950">
+              Tom Becker <span className="font-normal text-ink-400">→</span> Production DB Admin
+            </div>
+          </figcaption>
+
+          <div className="mt-4">
+            {HERO_CHAIN.map((node, index) => (
+              <div key={node.id}>
+                <HeroChainNode node={node} last={index === HERO_CHAIN.length - 1} />
+                {index < HERO_EDGES.length ? (
+                  <div className="flex items-center gap-2.5 py-1.5 pl-4">
+                    <span className="h-3.5 w-px bg-line-strong" aria-hidden="true" />
+                    <span className="font-mono text-[9.5px] font-medium uppercase tracking-[0.06em] text-ink-700">
+                      {HERO_EDGES[index]}
+                    </span>
+                    <span className="text-[11px] text-ink-400">
+                      {edgeTypeLabel(HERO_EDGES[index])}
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-line bg-canvas/60 px-4 py-2.5 font-mono text-[10px] text-ink-400">
+          <span>4 hops · BFS shortest path</span>
+          <span className="truncate">key · ESCALATION_PATH:7f3a…</span>
+        </div>
+      </figure>
+
+      <div className="mt-3 grid grid-cols-3 gap-px overflow-hidden rounded-md border border-line bg-line">
+        {[
+          { value: '−1', label: 'cycle resolved', sub: 'Tarjan SCC' },
+          { value: '9', label: 'shadow admins', sub: '≥ 60% critical reach' },
+          { value: '+20', label: 'new critical paths', sub: '3 added edges' },
+        ].map((item) => (
+          <div key={item.label} className="min-w-0 bg-paper px-3 py-3 sm:px-4">
+            <div className="font-mono text-[19px] font-semibold leading-none tracking-[-0.02em] text-ink-950">
+              {item.value}
+            </div>
+            <div className="mt-2 text-[11px] font-medium leading-tight text-ink-700">
+              {item.label}
+            </div>
+            <div className="mt-1 hidden truncate font-mono text-[9px] text-ink-400 sm:block">
+              {item.sub}
             </div>
           </div>
-          <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-400/25 bg-rose-500/10 text-rose-300 sm:flex">
-            <GitBranch className="h-4 w-4" aria-hidden="true" />
-          </span>
-        </div>
-
-        <div className="mt-4">
-          {HERO_CHAIN.map((node, index) => (
-            <div key={node.id}>
-              <HeroChainNode node={node} />
-              {index < HERO_EDGES.length ? (
-                <div className="flex items-center gap-2 py-1 pl-3.5">
-                  <ArrowDown className="h-3 w-3 text-slate-600" aria-hidden="true" />
-                  <span className="inline-flex items-center gap-1.5 rounded-md border border-rose-400/15 bg-rose-500/[0.06] px-1.5 py-0.5 font-mono text-[9.5px] text-rose-200/90">
-                    {HERO_EDGES[index]}
-                    <span className="font-sans text-[10px] text-rose-200/50">{edgeTypeLabel(HERO_EDGES[index])}</span>
-                  </span>
-                </div>
-              ) : null}
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/[0.06] pt-3 text-[10.5px] text-slate-500">
-          <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="h-3.5 w-3.5 text-accent-300/80" aria-hidden="true" />
-            4 hops · BFS shortest path
-          </span>
-          <span className="font-mono text-slate-600">key · ESCALATION_PATH:7f3a…</span>
-        </div>
-      </div>
-
-      {/* Floating insight cards */}
-      <div className="animate-float-soft absolute -top-2 right-0 z-10 hidden items-center gap-2.5 rounded-2xl border border-emerald-400/25 bg-ink-850/95 px-3 py-2 shadow-panel backdrop-blur sm:flex md:-right-5">
-        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-300">
-          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-        </span>
-        <div>
-          <div className="text-[11.5px] font-medium text-emerald-200">1 cycle resolved</div>
-          <div className="font-mono text-[9.5px] text-slate-500">Tarjan SCC · staging_ops ⇄ deployer</div>
-        </div>
-      </div>
-
-      <div
-        className="animate-float-soft absolute bottom-[18%] -left-1 z-10 hidden items-center gap-2.5 rounded-2xl border border-violet-400/25 bg-ink-850/95 px-3 py-2 shadow-panel backdrop-blur sm:flex md:-left-6"
-        style={{ animationDelay: '1.2s' }}
-      >
-        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-500/15 text-violet-300">
-          <Crown className="h-3.5 w-3.5" aria-hidden="true" />
-        </span>
-        <div>
-          <div className="text-[11.5px] font-medium text-violet-200">9 shadow admins</div>
-          <div className="font-mono text-[9.5px] text-slate-500">each reaches ≥ 60% of critical resources</div>
-        </div>
-      </div>
-
-      <div
-        className="animate-float-soft absolute -bottom-2 right-1 z-10 hidden items-center gap-2.5 rounded-2xl border border-rose-400/25 bg-ink-850/95 px-3 py-2 shadow-panel backdrop-blur sm:flex md:right-4"
-        style={{ animationDelay: '2.1s' }}
-      >
-        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-rose-500/15 text-rose-300">
-          <GitCompareArrows className="h-3.5 w-3.5" aria-hidden="true" />
-        </span>
-        <div>
-          <div className="text-[11.5px] font-medium text-rose-200">+20 new critical paths</div>
-          <div className="font-mono text-[9.5px] text-slate-500">introduced by 3 added edges</div>
-        </div>
-      </div>
-
-      {/* Compact mobile stat strip replaces floating cards on small screens */}
-      <div className="mt-3 grid grid-cols-3 gap-2 sm:hidden" style={{ color: criticalColor }}>
-        <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/[0.06] px-2 py-1.5 text-center">
-          <div className="font-mono text-[12px] font-medium text-emerald-300">−1</div>
-          <div className="text-[9.5px] text-slate-500">cycle resolved</div>
-        </div>
-        <div className="rounded-xl border border-violet-400/20 bg-violet-500/[0.06] px-2 py-1.5 text-center">
-          <div className="font-mono text-[12px] font-medium text-violet-300">9</div>
-          <div className="text-[9.5px] text-slate-500">shadow admins</div>
-        </div>
-        <div className="rounded-xl border border-rose-400/20 bg-rose-500/[0.06] px-2 py-1.5 text-center">
-          <div className="font-mono text-[12px] font-medium text-rose-300">+20</div>
-          <div className="text-[9.5px] text-slate-500">new critical paths</div>
-        </div>
+        ))}
       </div>
     </div>
   );
@@ -364,31 +299,47 @@ export function LandingPage() {
       await startDemo();
       navigate('/app');
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : 'Could not start the demo workspace. Please try again.');
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not start the demo workspace. Please try again.',
+      );
     } finally {
       setLaunching(false);
     }
   };
 
   return (
-    <div className="relative min-h-screen overflow-x-clip">
+    <div className="min-h-screen overflow-x-clip bg-canvas">
       {/* Nav */}
-      <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-ink-950/75 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <Link to="/" className="rounded-xl" aria-label="RBAC Graph Auditor home">
+      <header className="sticky top-0 z-40 border-b border-line bg-paper">
+        <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-5 sm:px-8">
+          <Link to="/" className="rounded" aria-label="RBAC Graph Auditor home">
             <Logo />
           </Link>
-          <nav className="hidden items-center gap-7 md:flex" aria-label="Landing sections">
-            <a href="#method" className="text-[13px] text-slate-400 transition hover:text-white">
+          <nav className="hidden items-center gap-8 md:flex" aria-label="Landing sections">
+            <a
+              href="#method"
+              className="text-[12.5px] font-medium text-ink-500 transition-colors hover:text-ink-950"
+            >
               Method
             </a>
-            <a href="#workflow" className="text-[13px] text-slate-400 transition hover:text-white">
+            <a
+              href="#workflow"
+              className="text-[12.5px] font-medium text-ink-500 transition-colors hover:text-ink-950"
+            >
               Workflow
             </a>
-            <a href="#demo" className="text-[13px] text-slate-400 transition hover:text-white">
+            <a
+              href="#demo"
+              className="text-[12.5px] font-medium text-ink-500 transition-colors hover:text-ink-950"
+            >
               Demo dataset
             </a>
-            <a href="#stack" className="text-[13px] text-slate-400 transition hover:text-white">
+            <a
+              href="#stack"
+              className="text-[12.5px] font-medium text-ink-500 transition-colors hover:text-ink-950"
+            >
               Architecture
             </a>
           </nav>
@@ -396,7 +347,6 @@ export function LandingPage() {
             {authenticated ? (
               <Link to="/app" className={buttonClass('primary', 'sm')}>
                 Open console
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             ) : (
               <>
@@ -417,385 +367,374 @@ export function LandingPage() {
 
       <main>
         {/* Hero */}
-        <section className="relative">
-          <div
-            className="line-grid pointer-events-none absolute inset-0"
-            style={{
-              maskImage: 'radial-gradient(ellipse 75% 65% at 55% 30%, black 20%, transparent 78%)',
-              WebkitMaskImage: 'radial-gradient(ellipse 75% 65% at 55% 30%, black 20%, transparent 78%)',
-            }}
-            aria-hidden="true"
-          />
-          <div
-            className="pointer-events-none absolute -top-36 right-[8%] h-[460px] w-[460px] rounded-full bg-accent-400/[0.10] blur-3xl"
-            aria-hidden="true"
-          />
-          <div
-            className="pointer-events-none absolute left-[-8%] top-32 h-[380px] w-[380px] rounded-full bg-violet-500/[0.08] blur-3xl"
-            aria-hidden="true"
-          />
-
-          <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 pb-20 pt-12 sm:px-6 sm:pt-16 lg:grid-cols-[1.04fr_0.96fr] lg:gap-10 lg:px-8 lg:pb-28 lg:pt-20">
-            <div className="animate-fade-up">
-              <div className="inline-flex items-center gap-2 rounded-full border border-accent-400/25 bg-accent-400/[0.07] px-3 py-1 font-mono text-[10px] uppercase tracking-[0.18em] text-accent-200">
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent-300 opacity-60" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-accent-300" />
+        <section className="border-b border-line bg-canvas">
+          <div className="mx-auto grid max-w-[1280px] items-start gap-12 px-5 pb-16 pt-12 sm:px-8 sm:pb-20 sm:pt-16 lg:grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)] lg:gap-14 lg:pt-20 xl:gap-20">
+            <div>
+              <div className="flex items-center gap-3 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-ink-500">
+                <span className="h-px w-8 bg-ink-950" aria-hidden="true" />
+                <span className="sm:hidden">RBAC graph auditor</span>
+                <span className="hidden sm:inline">
+                  Continuous access control · RBAC graph auditor
                 </span>
-                Continuous access control · RBAC graph auditor
               </div>
 
-              <h1 className="mt-6 text-[40px] font-semibold leading-[1.04] tracking-[-0.03em] text-white sm:text-[56px] lg:text-[60px] xl:text-[66px]">
+              <h1 className="mt-6 font-serif text-[46px] font-normal leading-[0.98] tracking-[-0.025em] text-ink-950 sm:text-[62px] lg:text-[64px] xl:text-[72px]">
                 See every hidden
                 <br />
-                <span className="text-gradient">path to privilege.</span>
+                path to <span className="italic">privilege.</span>
               </h1>
 
-              <p className="mt-6 max-w-xl text-[15px] leading-relaxed text-slate-400 sm:text-base">
-                Upload an IAM export. In under a second, deterministic graph analysis proves who can reach your most
-                sensitive systems, why circular inheritance hides access, and exactly which edge removal collapses the
-                blast radius.
+              <p className="mt-6 max-w-[540px] text-[15px] leading-[1.7] text-ink-600 sm:text-[16px]">
+                Upload an IAM export. In under a second, deterministic graph analysis proves who can
+                reach your most sensitive systems, why circular inheritance hides access, and exactly
+                which edge removal collapses the blast radius.
               </p>
 
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <Button size="lg" loading={launching} onClick={handleLaunch} icon={Sparkles} className="w-full sm:w-auto">
+                <Button
+                  size="lg"
+                  loading={launching}
+                  onClick={handleLaunch}
+                  className="w-full sm:w-auto"
+                >
                   {launching
                     ? 'Building 60-node workspace…'
                     : authenticated
                       ? 'Open your console'
                       : 'Launch live demo — 60 nodes'}
                 </Button>
-                <a href="#method" className={buttonClass('secondary', 'lg', 'w-full sm:w-auto')}>
+                <a
+                  href="#method"
+                  className={buttonClass('secondary', 'lg', 'w-full sm:w-auto')}
+                >
                   See the method
-                  <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                  <span aria-hidden="true">↓</span>
                 </a>
               </div>
-              <div className="mt-3.5 text-[12.5px] text-slate-500">
+              <div className="mt-3.5 max-w-[540px] text-[12.5px] leading-relaxed text-ink-400">
                 {authenticated
                   ? 'Your session is active. Pick up where you left off.'
                   : 'No signup required. Every demo session gets a private, isolated workspace with two snapshots.'}
               </div>
 
               {error ? (
-                <Notice tone="error" className="mt-5 max-w-xl">
+                <Notice tone="error" className="mt-5 max-w-[540px]">
                   {error}
                 </Notice>
               ) : null}
 
-              <dl className="mt-10 grid max-w-xl grid-cols-1 gap-5 sm:grid-cols-3">
-                <div className="border-l border-white/10 pl-4">
-                  <dt className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-500">
+              <dl className="mt-10 grid max-w-[600px] grid-cols-1 gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-3">
+                <div className="min-w-0 bg-paper px-4 py-3.5">
+                  <dt className="font-mono text-[9.5px] font-medium uppercase tracking-[0.14em] text-ink-400">
                     Demo dataset
                   </dt>
-                  <dd className="mt-1.5 font-mono text-[17px] font-medium text-white">60 nodes · 68 edges</dd>
+                  <dd className="mt-1.5 whitespace-nowrap font-mono text-[13.5px] font-medium tracking-[-0.01em] text-ink-950">
+                    60 nodes · 68 edges
+                  </dd>
                 </div>
-                <div className="border-l border-white/10 pl-4">
-                  <dt className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-500">
+                <div className="min-w-0 bg-paper px-4 py-3.5">
+                  <dt className="font-mono text-[9.5px] font-medium uppercase tracking-[0.14em] text-ink-400">
                     Traversal budget
                   </dt>
-                  <dd className="mt-1.5 font-mono text-[17px] font-medium text-white">O(U · (V + E))</dd>
+                  <dd className="mt-1.5 font-mono text-[13.5px] font-medium tracking-[-0.01em] text-ink-950">
+                    O(U · (V + E))
+                  </dd>
                 </div>
-                <div className="border-l border-white/10 pl-4">
-                  <dt className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-500">
+                <div className="min-w-0 bg-paper px-4 py-3.5">
+                  <dt className="font-mono text-[9.5px] font-medium uppercase tracking-[0.14em] text-ink-400">
                     Proof loop
                   </dt>
-                  <dd className="mt-1.5 font-mono text-[17px] font-medium text-white">0 LLM calls</dd>
+                  <dd className="mt-1.5 font-mono text-[13.5px] font-medium tracking-[-0.01em] text-ink-950">
+                    0 LLM calls
+                  </dd>
                 </div>
               </dl>
             </div>
 
-            <div className="animate-fade-up lg:pl-2" style={{ animationDelay: '120ms' }}>
+            <div className="lg:pt-2">
               <HeroVisual />
             </div>
           </div>
         </section>
 
         {/* Method */}
-        <section id="method" className="relative scroll-mt-20 border-t border-white/[0.05]">
-          <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 sm:py-24 lg:px-8">
-            <div className="max-w-2xl">
-              <div className="eyebrow">The hidden attack surface</div>
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                Three graph questions every IAM export should answer.
-              </h2>
-              <p className="mt-4 text-[15px] leading-relaxed text-slate-400">
-                Access is transitive. A single membership edge can chain through groups, roles and policies until an
-                intern reaches production. These are the three traversals that make that chain visible.
+        <section id="method" className="scroll-mt-16 border-b border-line bg-paper">
+          <div className="mx-auto max-w-[1280px] px-5 py-20 sm:px-8 sm:py-24">
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-16">
+              <div>
+                <div className="eyebrow">The hidden attack surface</div>
+                <h2 className="mt-3 font-serif text-[34px] font-normal leading-[1.06] tracking-[-0.022em] text-ink-950 sm:text-[42px]">
+                  Three graph questions every IAM export should answer.
+                </h2>
+              </div>
+              <p className="max-w-xl text-[15px] leading-[1.7] text-ink-600 lg:pt-8">
+                Access is transitive. A single membership edge can chain through groups, roles and
+                policies until an intern reaches production. These are the three traversals that make
+                that chain visible.
               </p>
             </div>
 
-            <div className="mt-10 grid gap-5 md:grid-cols-3">
-              {PILLARS.map((pillar) => {
-                const Icon = pillar.icon;
-                return (
-                  <article key={pillar.index} className="panel panel-hover relative overflow-hidden p-6">
-                    <div className="flex items-start justify-between">
-                      <span
-                        className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/[0.06]"
-                        style={{ backgroundColor: pillar.soft, color: pillar.color }}
-                      >
-                        <Icon className="h-5 w-5" aria-hidden="true" />
-                      </span>
-                      <span className="font-mono text-[11px] text-slate-700">{pillar.index}</span>
-                    </div>
-                    <h3 className="mt-5 text-[17px] font-semibold tracking-tight text-white">{pillar.title}</h3>
-                    <p className="mt-2.5 text-[13.5px] leading-relaxed text-slate-400">{pillar.copy}</p>
-                    <div className="mt-5 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-4">
-                      <span className="rounded-md border border-white/[0.07] bg-white/[0.03] px-2 py-1 font-mono text-[10px] text-slate-300">
-                        {pillar.algorithm}
-                      </span>
-                      <span className="font-mono text-[10.5px] text-slate-500">{pillar.complexity}</span>
-                    </div>
-                  </article>
-                );
-              })}
+            <div className="mt-12 border-t border-line">
+              {PILLARS.map((pillar) => (
+                <article
+                  key={pillar.index}
+                  className="grid gap-3 border-b border-line py-7 md:grid-cols-[56px_minmax(0,1fr)_200px] md:gap-8"
+                >
+                  <span className="font-mono text-[11px] font-medium leading-6 text-ink-400">
+                    {pillar.index}
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="text-[18px] font-semibold leading-snug tracking-[-0.015em] text-ink-950">
+                      {pillar.title}
+                    </h3>
+                    <p className="mt-2 max-w-2xl text-[13.5px] leading-[1.75] text-ink-500">
+                      {pillar.copy}
+                    </p>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-3 md:flex-col md:items-end md:justify-start md:gap-1.5 md:border-l md:border-line md:pl-5 md:text-right">
+                    <span className="text-[12px] font-medium text-ink-900">
+                      {pillar.algorithm}
+                    </span>
+                    <span className="font-mono text-[10.5px] text-ink-400">
+                      {pillar.complexity}
+                    </span>
+                  </div>
+                </article>
+              ))}
             </div>
           </div>
         </section>
 
         {/* Workflow */}
-        <section id="workflow" className="relative scroll-mt-20 border-t border-white/[0.05]">
-          <div className="mx-auto grid max-w-7xl gap-12 px-4 py-20 sm:px-6 sm:py-24 lg:grid-cols-[0.86fr_1.14fr] lg:gap-16 lg:px-8">
+        <section id="workflow" className="scroll-mt-16 border-b border-line bg-canvas">
+          <div className="mx-auto grid max-w-[1280px] gap-12 px-5 py-20 sm:px-8 sm:py-24 lg:grid-cols-[0.82fr_1.18fr] lg:gap-16">
             <div>
               <div className="eyebrow">From export to proof</div>
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+              <h2 className="mt-3 font-serif text-[34px] font-normal leading-[1.06] tracking-[-0.022em] text-ink-950 sm:text-[42px]">
                 Four moves from raw IAM export to defensible proof.
               </h2>
-              <p className="mt-4 text-[15px] leading-relaxed text-slate-400">
-                No agents, no graph database, no opaque scoring. Just parsing, four deterministic graph passes and a
-                diff engine that matches findings by content fingerprint.
+              <p className="mt-4 max-w-md text-[15px] leading-[1.7] text-ink-600">
+                No agents, no graph database, no opaque scoring. Just parsing, four deterministic graph
+                passes and a diff engine that matches findings by content fingerprint.
               </p>
               <div className="mt-7 flex flex-wrap items-center gap-3">
-                <Button icon={Sparkles} loading={launching} onClick={handleLaunch}>
+                <Button loading={launching} onClick={handleLaunch}>
                   {authenticated ? 'Open the console' : 'Try it on the demo'}
                 </Button>
                 <Link to="/register" className={buttonClass('ghost', 'md')}>
                   Create a workspace
-                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  <span aria-hidden="true">↗</span>
                 </Link>
               </div>
-              <div className="mt-8 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
-                <div className="flex items-center gap-2 text-[11.5px] font-medium text-slate-300">
-                  <FileJson className="h-3.5 w-3.5 text-accent-300" aria-hidden="true" />
+
+              <div className="mt-9 border-t border-line pt-4">
+                <div className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-400">
                   Node types
                 </div>
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {(['USER', 'GROUP', 'ROLE', 'POLICY', 'RESOURCE'] as NodeType[]).map((type) => (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {NODE_TYPE_ORDER.map((type) => (
                     <span
                       key={type}
-                      className="rounded-md border px-2 py-0.5 font-mono text-[10px]"
-                      style={{
-                        color: NODE_TYPE_META[type].color,
-                        backgroundColor: NODE_TYPE_META[type].soft,
-                        borderColor: `${NODE_TYPE_META[type].color}33`,
-                      }}
+                      className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-paper px-2 py-1 font-mono text-[10px] text-ink-700"
                     >
+                      <span
+                        className="font-semibold"
+                        style={{ color: NODE_TYPE_META[type].color }}
+                      >
+                        {NODE_TYPE_META[type].code}
+                      </span>
                       {type}
                     </span>
                   ))}
                 </div>
+                <p className="mt-3 max-w-md text-[12px] leading-relaxed text-ink-400">
+                  Node kinds are encoded by a monotonic ink ramp and a three-letter monospace code —
+                  never by colour alone.
+                </p>
               </div>
             </div>
 
-            <ol className="relative space-y-4">
-              {STEPS.map((step) => {
-                const Icon = step.icon;
-                return (
-                  <li key={step.number} className="panel panel-hover relative flex gap-4 p-5 sm:gap-5 sm:p-6">
-                    <div className="flex flex-col items-center">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-accent-400/20 bg-accent-400/[0.08] text-accent-300">
-                        <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-                      </span>
-                      <span className="mt-2 font-mono text-[10px] text-slate-600">{step.number}</span>
+            <ol className="border-t border-line">
+              {STEPS.map((step) => (
+                <li
+                  key={step.number}
+                  className="grid grid-cols-[40px_minmax(0,1fr)] gap-3 border-b border-line py-6 sm:gap-5"
+                >
+                  <span className="pt-0.5 font-mono text-[11px] font-medium leading-6 text-ink-400">
+                    {step.number}
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="text-[16px] font-semibold leading-snug tracking-[-0.015em] text-ink-950">
+                      {step.title}
+                    </h3>
+                    <p className="mt-1.5 max-w-xl text-[13.5px] leading-[1.75] text-ink-500">
+                      {step.copy}
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[9.5px] uppercase tracking-[0.08em] text-ink-400">
+                      {step.tags.map((tag, index) => (
+                        <span key={tag} className="inline-flex items-center gap-2">
+                          {index > 0 ? (
+                            <span className="text-ink-200" aria-hidden="true">
+                              /
+                            </span>
+                          ) : null}
+                          {tag}
+                        </span>
+                      ))}
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <h3 className="text-[15.5px] font-semibold tracking-tight text-white">{step.title}</h3>
-                      <p className="mt-1.5 text-[13.5px] leading-relaxed text-slate-400">{step.copy}</p>
-                      <div className="mt-3 flex flex-wrap gap-1.5">
-                        {step.tags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="rounded-md border border-white/[0.06] bg-white/[0.025] px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wider text-slate-500"
-                          >
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
+                  </div>
+                </li>
+              ))}
             </ol>
           </div>
         </section>
 
         {/* Demo dataset */}
-        <section id="demo" className="relative scroll-mt-20 border-t border-white/[0.05]">
-          <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 sm:py-24 lg:px-8">
-            <div className="relative overflow-hidden rounded-[28px] border border-white/[0.08] bg-gradient-to-br from-ink-850 via-ink-900 to-ink-950 p-6 shadow-panel sm:p-10 lg:p-12">
-              <div className="dot-grid pointer-events-none absolute inset-0 opacity-40" aria-hidden="true" />
-              <div
-                className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-accent-400/[0.10] blur-3xl"
-                aria-hidden="true"
-              />
-              <div className="relative grid gap-10 lg:grid-cols-[1.04fr_0.96fr] lg:items-center">
-                <div>
-                  <div className="eyebrow">Enterprise demo dataset</div>
-                  <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-[34px]">
-                    Northwind Logistics · Cloud IAM
-                  </h2>
-                  <p className="mt-4 max-w-xl text-[14.5px] leading-relaxed text-slate-400">
-                    A realistic 60-node cloud access graph — 14 identities, 8 groups, 11 roles, 11 policies and 16
-                    resources. Between the baseline and the post-change snapshot, three innocent-looking edges were
-                    added and one circular inheritance edge was removed.
-                  </p>
+        <section id="demo" className="scroll-mt-16 bg-ink-950 text-paper">
+          <div className="mx-auto grid max-w-[1280px] gap-12 px-5 py-20 sm:px-8 sm:py-24 lg:grid-cols-[1.02fr_0.98fr] lg:gap-16">
+            <div>
+              <div className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-ink-400">
+                Enterprise demo dataset
+              </div>
+              <h2 className="mt-3 font-serif text-[34px] font-normal leading-[1.06] tracking-[-0.022em] text-paper sm:text-[42px]">
+                Northwind Logistics · Cloud IAM
+              </h2>
+              <p className="mt-4 max-w-xl text-[14.5px] leading-[1.75] text-ink-300">
+                A realistic 60-node cloud access graph — 14 identities, 8 groups, 11 roles, 11 policies
+                and 16 resources. Between the baseline and the post-change snapshot, three
+                innocent-looking edges were added and one circular inheritance edge was removed.
+              </p>
 
-                  <div className="mt-6 space-y-2">
-                    {DEMO_ADDED_EDGES.map((edge) => (
-                      <div
-                        key={`${edge.from}-${edge.to}`}
-                        className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-emerald-400/15 bg-emerald-500/[0.05] px-3 py-2 font-mono text-[11px]"
-                      >
-                        <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-emerald-300">+ added</span>
-                        <span className="text-slate-200">{edge.from}</span>
-                        <span className="text-slate-600">→</span>
-                        <span className="text-slate-200">{edge.to}</span>
-                        <span className="text-slate-500">{edge.type}</span>
-                      </div>
-                    ))}
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-rose-400/15 bg-rose-500/[0.05] px-3 py-2 font-mono text-[11px]">
-                      <span className="rounded bg-rose-500/15 px-1.5 py-0.5 text-rose-300">− removed</span>
-                      <span className="text-slate-200">{DEMO_REMOVED_EDGE.from}</span>
-                      <span className="text-slate-600">→</span>
-                      <span className="text-slate-200">{DEMO_REMOVED_EDGE.to}</span>
-                      <span className="text-slate-500">{DEMO_REMOVED_EDGE.type}</span>
-                    </div>
-                  </div>
-
-                  <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
-                    <Button size="lg" icon={Sparkles} loading={launching} onClick={handleLaunch}>
-                      {authenticated ? 'Open the demo in your console' : 'Load the demo workspace'}
-                    </Button>
-                    <span className="text-[12px] text-slate-500">
-                      {authenticated ? 'Uses your active workspace.' : 'Creates a fresh workspace · under a second'}
+              <div className="mt-7 border-t border-white/15">
+                {DEMO_ADDED_EDGES.map((edge) => (
+                  <div
+                    key={`${edge.from}-${edge.to}`}
+                    className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-white/10 py-2.5 font-mono text-[11px]"
+                  >
+                    <span className="w-[68px] shrink-0 rounded-sm bg-paper px-1.5 py-0.5 text-center text-[9.5px] font-semibold uppercase tracking-[0.06em] text-ink-950">
+                      + added
                     </span>
+                    <span className="text-ink-100">{edge.from}</span>
+                    <span className="text-ink-500" aria-hidden="true">
+                      →
+                    </span>
+                    <span className="text-ink-100">{edge.to}</span>
+                    <span className="text-ink-400">{edge.type}</span>
                   </div>
-                  {error ? (
-                    <Notice tone="error" className="mt-4 max-w-xl">
-                      {error}
-                    </Notice>
-                  ) : null}
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <DemoStat value="+20" label="new critical escalation paths" sub="0 new high paths" tone="rose" />
-                  <DemoStat value="65" label="critical escalation paths" sub="45 in the baseline" tone="cyan" />
-                  <DemoStat value="−1" label="circular inheritance resolved" sub="staging_ops ⇄ deployer" tone="emerald" />
-                  <DemoStat value="9" label="shadow admins" sub="reach ≥ 3 of 5 critical resources" tone="violet" />
-                  <DemoStat value="110" label="findings persist unchanged" sub="of 130 in the post-change snapshot" tone="slate" />
-                  <DemoStat value="60 · 68" label="nodes · edges" sub="14 identities · 16 resources" tone="cyan" />
+                ))}
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-white/10 py-2.5 font-mono text-[11px]">
+                  <span className="w-[68px] shrink-0 rounded-sm border border-white/35 px-1.5 py-0.5 text-center text-[9.5px] font-semibold uppercase tracking-[0.06em] text-paper">
+                    − removed
+                  </span>
+                  <span className="text-ink-100">{DEMO_REMOVED_EDGE.from}</span>
+                  <span className="text-ink-500" aria-hidden="true">
+                    →
+                  </span>
+                  <span className="text-ink-100">{DEMO_REMOVED_EDGE.to}</span>
+                  <span className="text-ink-400">{DEMO_REMOVED_EDGE.type}</span>
                 </div>
               </div>
+
+              <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <Button size="lg" loading={launching} onClick={handleLaunch}>
+                  {authenticated ? 'Open the demo in your console' : 'Load the demo workspace'}
+                </Button>
+                <span className="text-[12px] leading-relaxed text-ink-400">
+                  {authenticated
+                    ? 'Uses your active workspace.'
+                    : 'Creates a fresh workspace · under a second'}
+                </span>
+              </div>
+              {error ? (
+                <Notice tone="error" className="mt-4 max-w-xl">
+                  {error}
+                </Notice>
+              ) : null}
+            </div>
+
+            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-white/15 bg-white/15 self-start">
+              {DEMO_STATS.map((stat) => (
+                <div key={stat.label} className="min-w-0 bg-ink-950 p-4 sm:p-5">
+                  <div className="font-mono text-[28px] font-medium leading-none tracking-[-0.03em] text-paper sm:text-[32px]">
+                    {stat.value}
+                  </div>
+                  <div className="mt-2.5 text-[12px] font-medium leading-snug text-ink-100">
+                    {stat.label}
+                  </div>
+                  <div className="mt-1 font-mono text-[10px] leading-snug text-ink-400">
+                    {stat.sub}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </section>
 
         {/* Architecture */}
-        <section id="stack" className="relative scroll-mt-20 border-t border-white/[0.05]">
-          <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 sm:py-24 lg:px-8">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <div className="max-w-2xl">
+        <section id="stack" className="scroll-mt-16 border-b border-line bg-paper">
+          <div className="mx-auto max-w-[1280px] px-5 py-20 sm:px-8 sm:py-24">
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-16">
+              <div>
                 <div className="eyebrow">Architecture</div>
-                <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
+                <h2 className="mt-3 font-serif text-[34px] font-normal leading-[1.06] tracking-[-0.022em] text-ink-950 sm:text-[42px]">
                   Evidence-grade engineering underneath.
                 </h2>
               </div>
-              <p className="max-w-sm text-[13.5px] leading-relaxed text-slate-400">
-                Every finding is stored with its proof path and a stable content fingerprint, so drift and what-if
-                analysis compare like with like.
+              <p className="max-w-xl text-[14.5px] leading-[1.75] text-ink-600 lg:pt-8">
+                Every finding is stored with its proof path and a stable content fingerprint, so drift
+                and what-if analysis compare like with like.
               </p>
             </div>
 
-            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {STACK.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <article key={item.layer} className="panel panel-hover p-5">
-                    <span
-                      className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.06]"
-                      style={{ backgroundColor: item.soft, color: item.color }}
-                    >
-                      <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-                    </span>
-                    <div className="mt-4 font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-500">
-                      {item.layer}
-                    </div>
-                    <h3 className="mt-1 text-[14.5px] font-semibold leading-snug tracking-tight text-white">{item.tech}</h3>
-                    <p className="mt-2 text-[13px] leading-relaxed text-slate-400">{item.copy}</p>
-                  </article>
-                );
-              })}
-            </div>
+            <dl className="mt-12 border-t border-line">
+              {STACK.map((item) => (
+                <div
+                  key={item.layer}
+                  className="grid gap-2 border-b border-line py-6 md:grid-cols-[160px_minmax(0,260px)_minmax(0,1fr)] md:items-baseline md:gap-8"
+                >
+                  <dt className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink-400">
+                    {item.layer}
+                  </dt>
+                  <dd className="text-[14px] font-semibold tracking-[-0.01em] text-ink-950">
+                    {item.tech}
+                  </dd>
+                  <dd className="max-w-xl text-[13px] leading-[1.75] text-ink-500">{item.copy}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-white/[0.06]">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-5 px-4 py-8 sm:flex-row sm:items-center sm:px-6 lg:px-8">
+      <footer className="bg-canvas">
+        <div className="mx-auto flex max-w-[1280px] flex-col items-start justify-between gap-5 px-5 py-8 sm:flex-row sm:items-center sm:px-8">
           <div className="flex items-center gap-3">
             <LogoMark className="h-8 w-8" />
             <div>
-              <div className="text-[13px] font-medium text-slate-200">RBAC Graph Auditor</div>
-              <div className="text-[11.5px] text-slate-500">
+              <div className="text-[13px] font-semibold tracking-[-0.01em] text-ink-900">
+                RBAC Graph Auditor
+              </div>
+              <div className="mt-0.5 text-[11.5px] text-ink-400">
                 Deterministic access control analysis · no LLMs in the proof loop.
               </div>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px] text-slate-500">
-            <a href="#method" className="transition hover:text-slate-200">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px] text-ink-500">
+            <a href="#method" className="transition-colors hover:text-ink-950">
               Method
             </a>
-            <a href="#workflow" className="transition hover:text-slate-200">
+            <a href="#workflow" className="transition-colors hover:text-ink-950">
               Workflow
             </a>
-            <Link to="/login" className="transition hover:text-slate-200">
+            <Link to="/login" className="transition-colors hover:text-ink-950">
               Sign in
             </Link>
-            <Link to="/register" className="transition hover:text-slate-200">
+            <Link to="/register" className="transition-colors hover:text-ink-950">
               Create account
             </Link>
           </div>
         </div>
       </footer>
-    </div>
-  );
-}
-
-function DemoStat({
-  value,
-  label,
-  sub,
-  tone,
-}: {
-  value: string;
-  label: string;
-  sub: string;
-  tone: 'rose' | 'emerald' | 'violet' | 'cyan' | 'slate';
-}) {
-  const toneClass: Record<typeof tone, string> = {
-    rose: 'text-rose-300',
-    emerald: 'text-emerald-300',
-    violet: 'text-violet-300',
-    cyan: 'text-accent-200',
-    slate: 'text-slate-100',
-  };
-  return (
-    <div className="rounded-2xl border border-white/[0.07] bg-ink-900/70 p-4 backdrop-blur">
-      <div className={cn('font-mono text-[28px] font-medium leading-none tracking-tight', toneClass[tone])}>
-        {value}
-      </div>
-      <div className="mt-2.5 text-[12.5px] font-medium leading-snug text-slate-200">{label}</div>
-      <div className="mt-1 text-[11px] leading-snug text-slate-500">{sub}</div>
     </div>
   );
 }

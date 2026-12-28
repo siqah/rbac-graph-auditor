@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FlaskConical, Search, ShieldCheck, X } from 'lucide-react';
 import {
   FINDING_TYPE_META,
   FINDING_TYPE_ORDER,
@@ -9,7 +8,7 @@ import {
 import type { Finding, FindingType, Severity } from '../../lib/types';
 import { cn, pluralize } from '../../lib/utils';
 import { FindingListItem } from '../FindingListItem';
-import { EmptyState, Spinner, inputClass } from '../ui';
+import { EmptyState, inputClass } from '../ui';
 
 type SeverityFilter = 'ALL' | Severity;
 type TypeFilter = 'ALL' | FindingType;
@@ -84,17 +83,14 @@ export function GraphFindingsPanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="space-y-2.5 border-b border-white/[0.06] px-3 py-2.5">
+      <div className="space-y-2.5 border-b border-line px-3 py-3">
         {simulated ? (
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-400/20 bg-amber-500/[0.08] px-2.5 py-1.5 text-[11px] text-amber-100">
-            <span className="inline-flex items-center gap-1.5 font-medium">
-              <FlaskConical className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-              Simulated graph
-            </span>
+          <div className="flex items-center justify-between gap-2 border border-accent-600 bg-accent-50 px-2.5 py-1.5 text-[11px] text-accent-900">
+            <span className="font-medium">Simulated graph</span>
             <button
               type="button"
               onClick={onResetSimulation}
-              className="rounded px-1 font-medium text-amber-200 transition hover:text-white"
+              className="rounded-sm px-1 font-mono text-[10px] uppercase tracking-[0.06em] font-medium text-accent-800 underline decoration-accent-600/40 underline-offset-2 transition-colors hover:decoration-accent-800"
             >
               Reset
             </button>
@@ -103,26 +99,22 @@ export function GraphFindingsPanel({
 
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
-              aria-hidden="true"
-            />
             <input
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search findings…"
               aria-label="Search findings"
-              className={cn(inputClass, 'h-9 py-0 pl-8 pr-8 text-[12px]')}
+              className={cn(inputClass, 'h-9 py-0 pr-8 text-[12px]')}
             />
             {search ? (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-500 transition hover:text-slate-200"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm px-1 font-mono text-[10px] uppercase text-ink-400 transition-colors hover:text-ink-800"
                 aria-label="Clear search"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                ×
               </button>
             ) : null}
           </div>
@@ -130,7 +122,7 @@ export function GraphFindingsPanel({
             aria-label="Filter by finding type"
             value={typeFilter}
             onChange={(event) => setTypeFilter(event.target.value as TypeFilter)}
-            className="h-9 w-[108px] shrink-0 cursor-pointer rounded-lg border border-white/10 bg-ink-900/80 px-2 text-[11.5px] text-slate-200 outline-none transition focus:border-accent-400/60"
+            className="h-9 w-[112px] shrink-0 cursor-pointer rounded border border-line bg-paper px-2 text-[11.5px] text-ink-800 outline-none transition-colors hover:border-line-strong focus:border-accent-600 focus-visible:ring-2 focus-visible:ring-accent-600/30"
           >
             <option value="ALL">All types · {findings.length}</option>
             {FINDING_TYPE_ORDER.map((type) => (
@@ -147,10 +139,10 @@ export function GraphFindingsPanel({
             aria-pressed={severityFilter === 'ALL'}
             onClick={() => setSeverityFilter('ALL')}
             className={cn(
-              'inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10.5px] font-medium transition',
+              'inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[10.5px] font-medium transition-colors',
               severityFilter === 'ALL'
-                ? 'border-accent-400/40 bg-accent-400/10 text-white'
-                : 'border-transparent text-slate-400 hover:bg-white/[0.04] hover:text-slate-200',
+                ? 'border-ink-950 bg-ink-950 text-paper'
+                : 'border-transparent text-ink-500 hover:bg-mist hover:text-ink-800',
             )}
           >
             All
@@ -165,14 +157,14 @@ export function GraphFindingsPanel({
                 aria-pressed={active}
                 onClick={() => setSeverityFilter(severity)}
                 className={cn(
-                  'inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10.5px] font-medium transition',
+                  'inline-flex items-center gap-1 rounded-sm border px-2 py-1 text-[10.5px] font-medium transition-colors',
                   active
-                    ? 'border-accent-400/40 bg-accent-400/10 text-white'
-                    : 'border-transparent text-slate-400 hover:bg-white/[0.04] hover:text-slate-200',
+                    ? 'border-ink-950 bg-ink-950 text-paper'
+                    : 'border-transparent text-ink-500 hover:bg-mist hover:text-ink-800',
                 )}
               >
                 <span
-                  className="h-1.5 w-1.5 rounded-full"
+                  className="h-1.5 w-1.5 rounded-[1px]"
                   style={{ backgroundColor: SEVERITY_META[severity].color }}
                   aria-hidden="true"
                 />
@@ -181,7 +173,7 @@ export function GraphFindingsPanel({
               </button>
             );
           })}
-          <span className="ml-auto hidden font-mono text-[10px] text-slate-500 min-[380px]:inline">
+          <span className="ml-auto hidden font-mono text-[10px] text-ink-400 min-[380px]:inline">
             {pluralize(filtered.length, 'finding')}
           </span>
         </div>
@@ -189,41 +181,38 @@ export function GraphFindingsPanel({
 
       <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
         {loadingSimulation && filtered.length > 0 ? (
-          <div className="mb-2 flex items-center gap-2 rounded-lg border border-amber-400/15 bg-amber-500/[0.06] px-2.5 py-1.5 text-[11px] text-amber-100">
-            <Spinner className="h-3.5 w-3.5 text-amber-300" />
+          <div className="mb-2 border-l-2 border-accent-600 bg-accent-50 px-2.5 py-1.5 text-[11px] text-ink-700">
             Re-running analyzer on the modified graph…
           </div>
         ) : null}
 
         {findings.length === 0 ? (
           <EmptyState
-            icon={ShieldCheck}
             title={simulated ? 'The simulated graph is clean' : 'No findings in this snapshot'}
             description={
               simulated
                 ? 'With the selected edges removed, the analyzer finds no escalation paths, circular inheritance or shadow admins.'
                 : 'No escalation paths to sensitive targets, circular inheritance or shadow admins were found.'
             }
-            className="border-0 bg-transparent py-10 shadow-none"
+            className="border-0 bg-transparent py-10"
           />
         ) : filtered.length === 0 ? (
           <EmptyState
-            icon={Search}
             title="No findings match"
             description="Try a different severity, finding type or search term."
-            className="border-0 bg-transparent py-10 shadow-none"
+            className="border-0 bg-transparent py-10"
           >
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex h-8 items-center rounded-lg border border-white/10 bg-white/[0.04] px-3 text-xs font-medium text-slate-100 hover:bg-white/[0.08]"
+              className="inline-flex h-8 items-center rounded border border-line bg-paper px-3 text-xs font-medium text-ink-900 transition-colors hover:border-line-strong hover:bg-raised"
             >
               Clear filters
             </button>
           </EmptyState>
         ) : (
           <>
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               {filtered.map((finding) => (
                 <FindingListItem
                   key={finding.key}
@@ -235,21 +224,20 @@ export function GraphFindingsPanel({
               ))}
             </div>
             {hasActiveFilters ? (
-              <div className="mt-3 flex items-center justify-between gap-2 px-1 pb-1 text-[11px] text-slate-500">
+              <div className="mt-3 flex items-center justify-between gap-2 px-1 pb-1 text-[11px] text-ink-400">
                 <span>
                   Showing {filtered.length} of {findings.length}
                 </span>
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="inline-flex items-center gap-1 font-medium text-accent-300 transition hover:text-accent-200"
+                  className="inline-flex items-center gap-1 font-medium text-accent-700 underline decoration-accent-600/30 underline-offset-2 transition-colors hover:decoration-accent-700"
                 >
-                  <X className="h-3 w-3" aria-hidden="true" />
                   Clear filters
                 </button>
               </div>
             ) : (
-              <p className="mt-3 px-1 pb-1 text-center text-[11px] text-slate-600">
+              <p className="mt-3 px-1 pb-1 text-center text-[11px] text-ink-400">
                 Select a finding to trace its proof on the graph.
               </p>
             )}

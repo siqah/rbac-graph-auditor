@@ -1,15 +1,5 @@
 import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
-import {
-  CircleAlert,
-  CircleCheck,
-  FileJson,
-  FileSpreadsheet,
-  Info,
-  Loader2,
-  Sparkles,
-  TriangleAlert,
-  type LucideIcon,
-} from 'lucide-react';
+import { Loader2, type LucideIcon } from 'lucide-react';
 import {
   FINDING_TYPE_META,
   SENSITIVITY_META,
@@ -27,21 +17,21 @@ export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon';
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    'bg-accent-400 text-ink-950 shadow-[0_10px_30px_-12px_rgba(34,211,238,0.65)] hover:bg-accent-300 active:bg-accent-500',
+    'border border-accent-600 bg-accent-600 text-paper hover:border-accent-700 hover:bg-accent-700 active:border-accent-800 active:bg-accent-800',
   secondary:
-    'border border-white/10 bg-white/[0.04] text-slate-100 hover:border-white/20 hover:bg-white/[0.08]',
-  ghost: 'text-slate-300 hover:bg-white/[0.06] hover:text-white',
+    'border border-line-strong bg-paper text-ink-900 hover:border-ink-900 hover:bg-raised active:bg-mist',
+  ghost: 'border border-transparent text-ink-600 hover:bg-mist hover:text-ink-950 active:bg-ink-100',
   danger:
-    'border border-rose-400/30 bg-rose-500/10 text-rose-200 hover:border-rose-400/50 hover:bg-rose-500/20',
+    'border border-accent-600 bg-paper text-accent-700 hover:bg-accent-50 active:bg-accent-100',
   success:
-    'border border-emerald-400/30 bg-emerald-500/10 text-emerald-200 hover:border-emerald-400/50 hover:bg-emerald-500/20',
+    'border border-ink-300 bg-paper text-ink-800 hover:border-ink-600 hover:bg-mist active:bg-ink-100',
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  sm: 'h-8 gap-1.5 rounded-lg px-3 text-xs',
-  md: 'h-10 gap-2 rounded-xl px-4 text-sm',
-  lg: 'h-12 gap-2.5 rounded-xl px-5 text-[15px]',
-  icon: 'h-9 w-9 rounded-lg',
+  sm: 'h-8 gap-1.5 rounded px-3 text-xs',
+  md: 'h-10 gap-2 rounded px-4 text-[13px]',
+  lg: 'h-11 gap-2 rounded px-5 text-[13.5px]',
+  icon: 'h-9 w-9 rounded',
 };
 
 export function buttonClass(
@@ -50,7 +40,7 @@ export function buttonClass(
   className?: string,
 ): string {
   return cn(
-    'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap font-medium transition duration-150 disabled:cursor-not-allowed disabled:opacity-50',
+    'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 focus-visible:ring-offset-paper disabled:cursor-not-allowed disabled:opacity-45',
     BUTTON_VARIANTS[variant],
     BUTTON_SIZES[size],
     className,
@@ -83,9 +73,9 @@ export function Button({
       {...rest}
     >
       {loading ? (
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
       ) : Icon ? (
-        <Icon className={size === 'lg' ? 'h-[18px] w-[18px]' : 'h-4 w-4'} aria-hidden="true" />
+        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
       ) : null}
       {children}
     </button>
@@ -97,10 +87,10 @@ export function Button({
 /* -------------------------------------------------------------------------- */
 
 export const inputClass =
-  'w-full rounded-xl border border-white/10 bg-ink-900/70 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-600 outline-none transition focus:border-accent-400/60 focus:ring-2 focus:ring-accent-400/20 disabled:cursor-not-allowed disabled:opacity-60';
+  'w-full rounded border border-line-strong bg-raised px-3 py-2 text-[13px] text-ink-950 placeholder:text-ink-400 outline-none transition-colors focus:border-accent-600 focus:ring-2 focus:ring-accent-600/15 disabled:cursor-not-allowed disabled:opacity-55';
 
 export const selectClass =
-  'h-10 rounded-xl border border-white/10 bg-ink-900/80 px-3 pr-8 text-sm text-slate-100 outline-none transition focus:border-accent-400/60 focus:ring-2 focus:ring-accent-400/20';
+  'h-10 rounded border border-line-strong bg-raised px-3 pr-8 text-[13px] text-ink-950 outline-none transition-colors focus:border-accent-600 focus:ring-2 focus:ring-accent-600/15';
 
 interface TextInputProps extends InputHTMLAttributes<HTMLInputElement> {
   icon?: LucideIcon;
@@ -116,16 +106,16 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
   return (
     <div className="relative">
       <Icon
-        className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+        className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-400"
         aria-hidden="true"
       />
-      <input ref={ref} className={cn(inputClass, 'pl-10', className)} {...rest} />
+      <input ref={ref} className={cn(inputClass, 'pl-9', className)} {...rest} />
     </div>
   );
 });
 
 /* -------------------------------------------------------------------------- */
-/* Badges                                                                     */
+/* Tags & badges — flat, typographic, no decorative icons                     */
 /* -------------------------------------------------------------------------- */
 
 export function SeverityBadge({
@@ -139,16 +129,11 @@ export function SeverityBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider',
+        'inline-flex items-center rounded-sm border px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase leading-none tracking-[0.1em]',
         meta.badgeClass,
         className,
       )}
     >
-      <span
-        className="h-1.5 w-1.5 rounded-full"
-        style={{ backgroundColor: meta.color }}
-        aria-hidden="true"
-      />
       {meta.label}
     </span>
   );
@@ -164,16 +149,14 @@ export function FindingTypeBadge({
   className?: string;
 }) {
   const meta = FINDING_TYPE_META[type];
-  const Icon = meta.icon;
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-medium',
+        'inline-flex items-center rounded-sm border bg-transparent px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase leading-none tracking-[0.08em]',
         meta.badgeClass,
         className,
       )}
     >
-      <Icon className="h-3 w-3" aria-hidden="true" />
       {short ? meta.shortLabel : meta.label}
     </span>
   );
@@ -190,7 +173,7 @@ export function SensitivityBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider',
+        'inline-flex items-center rounded-sm border px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase leading-none tracking-[0.1em]',
         meta.badgeClass,
         className,
       )}
@@ -200,22 +183,10 @@ export function SensitivityBadge({
   );
 }
 
-const SOURCE_META: Record<string, { label: string; className: string; icon: LucideIcon }> = {
-  demo: {
-    label: 'Demo dataset',
-    className: 'border-violet-400/25 bg-violet-500/10 text-violet-200',
-    icon: Sparkles,
-  },
-  upload_json: {
-    label: 'JSON upload',
-    className: 'border-cyan-400/25 bg-cyan-500/10 text-cyan-200',
-    icon: FileJson,
-  },
-  upload_csv: {
-    label: 'CSV upload',
-    className: 'border-emerald-400/25 bg-emerald-500/10 text-emerald-200',
-    icon: FileSpreadsheet,
-  },
+const SOURCE_META: Record<string, { label: string; short: string }> = {
+  demo: { label: 'Demo dataset', short: 'DEMO' },
+  upload_json: { label: 'JSON upload', short: 'JSON' },
+  upload_csv: { label: 'CSV upload', short: 'CSV' },
 };
 
 export function sourceLabel(source: string): string {
@@ -226,22 +197,16 @@ export function sourceLabel(source: string): string {
 }
 
 export function SourceBadge({ source, className }: { source: string; className?: string }) {
-  const meta = SOURCE_META[source] ?? {
-    label: source,
-    className: 'border-slate-500/30 bg-slate-500/10 text-slate-300',
-    icon: FileJson,
-  };
-  const Icon = meta.icon;
+  const meta = SOURCE_META[source] ?? { label: source, short: source.toUpperCase() };
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-medium',
-        meta.className,
+        'inline-flex items-center rounded-sm border border-line-strong bg-transparent px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase leading-none tracking-[0.1em] text-ink-500',
         className,
       )}
+      title={meta.label}
     >
-      <Icon className="h-3 w-3" aria-hidden="true" />
-      {meta.label}
+      {meta.short}
     </span>
   );
 }
@@ -266,15 +231,17 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        'flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between',
+        'flex flex-col gap-4 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between',
         className,
       )}
     >
       <div className="min-w-0">
-        {eyebrow ? <div className="eyebrow mb-2">{eyebrow}</div> : null}
-        <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-[28px]">{title}</h1>
+        {eyebrow ? <div className="eyebrow mb-2.5">{eyebrow}</div> : null}
+        <h1 className="text-[26px] font-semibold leading-[1.06] tracking-[-0.03em] text-ink-950 sm:text-[32px]">
+          {title}
+        </h1>
         {description ? (
-          <div className="mt-1.5 max-w-3xl text-sm leading-relaxed text-slate-400">{description}</div>
+          <div className="mt-2 max-w-2xl text-[13.5px] leading-relaxed text-ink-500">{description}</div>
         ) : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -287,7 +254,7 @@ export function PageHeader({
 /* -------------------------------------------------------------------------- */
 
 export function Spinner({ className }: { className?: string }) {
-  return <Loader2 className={cn('h-4 w-4 animate-spin', className)} aria-hidden="true" />;
+  return <Loader2 className={cn('h-3.5 w-3.5 animate-spin', className)} aria-hidden="true" />;
 }
 
 export function LoadingBlock({
@@ -300,13 +267,13 @@ export function LoadingBlock({
   return (
     <div
       className={cn(
-        'panel flex min-h-[220px] flex-col items-center justify-center gap-3 p-10 text-sm text-slate-400',
+        'panel flex min-h-[180px] flex-col items-center justify-center gap-3 p-10 text-[13px] text-ink-500',
         className,
       )}
       role="status"
       aria-live="polite"
     >
-      <Spinner className="h-6 w-6 text-accent-300" />
+      <Spinner className="h-4 w-4 text-ink-700" />
       <span>{label}</span>
     </div>
   );
@@ -326,20 +293,18 @@ export function ErrorBlock({
   return (
     <div
       className={cn(
-        'panel flex flex-col items-center justify-center gap-3 border-rose-400/20 px-6 py-12 text-center',
+        'panel border-l-2 border-l-accent-600 px-5 py-6 sm:px-6',
         className,
       )}
       role="alert"
     >
-      <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-rose-400/25 bg-rose-500/10 text-rose-300">
-        <CircleAlert className="h-5 w-5" aria-hidden="true" />
+      <div className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-accent-700">
+        Request failed
       </div>
-      <div>
-        <div className="text-sm font-semibold text-slate-100">{title}</div>
-        <div className="mx-auto mt-1 max-w-md text-sm text-slate-400">{message}</div>
-      </div>
+      <div className="mt-1.5 text-[15px] font-semibold tracking-tight text-ink-950">{title}</div>
+      <div className="mt-1 max-w-xl text-[13px] leading-relaxed text-ink-600">{message}</div>
       {onRetry ? (
-        <Button variant="secondary" size="sm" onClick={onRetry}>
+        <Button variant="secondary" size="sm" onClick={onRetry} className="mt-4">
           Try again
         </Button>
       ) : null}
@@ -348,13 +313,12 @@ export function ErrorBlock({
 }
 
 export function EmptyState({
-  icon: Icon,
   title,
   description,
   children,
   className,
 }: {
-  icon: LucideIcon;
+  icon?: LucideIcon;
   title: string;
   description?: ReactNode;
   children?: ReactNode;
@@ -363,48 +327,26 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'panel flex flex-col items-center justify-center px-6 py-12 text-center sm:px-10',
+        'flex flex-col items-center justify-center rounded-md border border-dashed border-line-strong bg-transparent px-6 py-12 text-center sm:px-10',
         className,
       )}
     >
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-accent-400/20 bg-accent-400/10 text-accent-300">
-        <Icon className="h-5 w-5" aria-hidden="true" />
-      </div>
-      <h3 className="text-base font-semibold text-slate-100">{title}</h3>
+      <h3 className="text-[15px] font-semibold tracking-tight text-ink-900">{title}</h3>
       {description ? (
-        <div className="mt-2 max-w-lg text-sm leading-relaxed text-slate-400">{description}</div>
+        <div className="mt-1.5 max-w-lg text-[13px] leading-relaxed text-ink-500">{description}</div>
       ) : null}
-      {children ? <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">{children}</div> : null}
+      {children ? <div className="mt-5 flex flex-wrap items-center justify-center gap-2">{children}</div> : null}
     </div>
   );
 }
 
 type NoticeTone = 'success' | 'warning' | 'error' | 'info';
 
-const NOTICE_TONES: Record<
-  NoticeTone,
-  { container: string; icon: string; Icon: LucideIcon }
-> = {
-  success: {
-    container: 'border-emerald-400/25 bg-emerald-500/[0.07] text-emerald-100',
-    icon: 'text-emerald-300',
-    Icon: CircleCheck,
-  },
-  warning: {
-    container: 'border-amber-400/25 bg-amber-500/[0.07] text-amber-100',
-    icon: 'text-amber-300',
-    Icon: TriangleAlert,
-  },
-  error: {
-    container: 'border-rose-400/25 bg-rose-500/[0.07] text-rose-100',
-    icon: 'text-rose-300',
-    Icon: CircleAlert,
-  },
-  info: {
-    container: 'border-cyan-400/25 bg-cyan-500/[0.07] text-cyan-50',
-    icon: 'text-cyan-300',
-    Icon: Info,
-  },
+const NOTICE_TONES: Record<NoticeTone, string> = {
+  success: 'border-ink-300 bg-paper text-ink-800',
+  warning: 'border-accent-300 bg-accent-50 text-ink-900',
+  error: 'border-accent-600/60 bg-accent-50 text-accent-800',
+  info: 'border-line-strong bg-mist/60 text-ink-800',
 };
 
 export function Notice({
@@ -420,17 +362,26 @@ export function Notice({
   action?: ReactNode;
   className?: string;
 }) {
-  const meta = NOTICE_TONES[tone];
-  const Icon = meta.Icon;
   return (
     <div
-      className={cn('flex items-start gap-3 rounded-xl border px-4 py-3 text-sm', meta.container, className)}
+      className={cn(
+        'flex items-start gap-3 rounded border border-l-2 px-4 py-3 text-[13px]',
+        tone === 'info' && 'border-l-ink-500',
+        tone === 'success' && 'border-l-ink-700',
+        tone === 'warning' && 'border-l-accent-500',
+        tone === 'error' && 'border-l-accent-600',
+        NOTICE_TONES[tone],
+        className,
+      )}
       role={tone === 'error' ? 'alert' : 'status'}
     >
-      <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', meta.icon)} aria-hidden="true" />
       <div className="min-w-0 flex-1">
         {title ? <div className="font-semibold">{title}</div> : null}
-        {children ? <div className={cn('text-[13px] leading-relaxed', title ? 'mt-0.5 opacity-90' : null)}>{children}</div> : null}
+        {children ? (
+          <div className={cn('text-[12.5px] leading-relaxed', title ? 'mt-0.5 opacity-90' : null)}>
+            {children}
+          </div>
+        ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </div>
@@ -439,7 +390,7 @@ export function Notice({
 
 export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+    <kbd className="rounded-sm border border-line bg-mist px-1.5 py-0.5 font-mono text-[10px] text-ink-600">
       {children}
     </kbd>
   );

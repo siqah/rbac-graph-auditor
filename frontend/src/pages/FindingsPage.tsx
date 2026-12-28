@@ -1,13 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Download,
-  Network,
-  Search,
-  X,
-  type LucideIcon,
-} from 'lucide-react';
 import { FindingDetail } from '../components/FindingDetail';
 import { FindingListItem } from '../components/FindingListItem';
 import { NoSnapshots } from '../components/NoSnapshots';
@@ -222,13 +215,13 @@ export function FindingsPage() {
     })),
   ];
 
-  const typeButtons: Array<{ value: TypeFilter; label: string; count: number; icon?: LucideIcon }> = [
-    { value: 'ALL', label: 'All types', count: total },
+  const typeButtons: Array<{ value: TypeFilter; label: string; count: number; code: string }> = [
+    { value: 'ALL', label: 'All types', count: total, code: 'ALL' },
     ...FINDING_TYPE_ORDER.map((type) => ({
       value: type as TypeFilter,
       label: FINDING_TYPE_META[type].label,
       count: typeCounts[type],
-      icon: FINDING_TYPE_META[type].icon,
+      code: FINDING_TYPE_META[type].code,
     })),
   ];
 
@@ -252,14 +245,12 @@ export function FindingsPage() {
               className={buttonClass('secondary', 'sm')}
               title="Download the filtered findings as JSON"
             >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Export filtered
             </button>
             <Link
               to={selected ? `/app/graph?finding=${encodeURIComponent(selected.key)}` : '/app/graph'}
               className={buttonClass('primary', 'sm')}
             >
-              <Network className="h-3.5 w-3.5" aria-hidden="true" />
               Open in graph explorer
             </Link>
           </>
@@ -268,7 +259,7 @@ export function FindingsPage() {
 
       <div className="panel p-4">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by severity">
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter by severity">
             {severityButtons.map((button) => {
               const active = severityFilter === button.value;
               return (
@@ -278,21 +269,21 @@ export function FindingsPage() {
                   aria-pressed={active}
                   onClick={() => updateParams({ severity: button.value === 'ALL' ? null : button.value })}
                   className={cn(
-                    'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition',
+                    'inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1.5 text-[12px] font-medium transition-colors',
                     active
-                      ? 'border-accent-400/40 bg-accent-400/10 text-white'
-                      : 'border-white/[0.07] bg-white/[0.02] text-slate-400 hover:border-white/15 hover:text-slate-200',
+                      ? 'border-ink-950 bg-ink-950 text-paper'
+                      : 'border-line bg-paper text-ink-500 hover:border-line-strong hover:text-ink-900',
                   )}
                 >
                   {button.color ? (
                     <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: button.color }}
+                      className="h-1.5 w-1.5 rounded-[1px]"
+                      style={{ backgroundColor: active ? '#FAF9F6' : button.color }}
                       aria-hidden="true"
                     />
                   ) : null}
                   {button.label}
-                  <span className={cn('font-mono text-[10.5px]', active ? 'text-accent-200' : 'text-slate-500')}>
+                  <span className={cn('font-mono text-[10.5px]', active ? 'text-ink-200' : 'text-ink-400')}>
                     {button.count}
                   </span>
                 </button>
@@ -301,35 +292,30 @@ export function FindingsPage() {
           </div>
 
           <div className="relative w-full xl:w-72">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
-              aria-hidden="true"
-            />
             <TextInput
               type="search"
               value={searchText}
               onChange={(event) => setSearchText(event.target.value)}
               placeholder="Search identities, roles, resources…"
               aria-label="Search findings"
-              className="h-10 py-0 pl-9 pr-9 text-[12.5px]"
+              className="h-10 py-0 pr-9 text-[12.5px]"
             />
             {searchText ? (
               <button
                 type="button"
                 onClick={() => setSearchText('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-500 transition hover:text-slate-200"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-sm px-1 font-mono text-[11px] text-ink-400 transition-colors hover:text-ink-800"
                 aria-label="Clear search"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                ×
               </button>
             ) : null}
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-white/[0.05] pt-3">
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
           {typeButtons.map((button) => {
             const active = typeFilter === button.value;
-            const Icon = button.icon;
             return (
               <button
                 key={button.value}
@@ -337,21 +323,21 @@ export function FindingsPage() {
                 aria-pressed={active}
                 onClick={() => updateParams({ type: button.value === 'ALL' ? null : button.value })}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11.5px] font-medium transition',
+                  'inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1.5 text-[11.5px] font-medium transition-colors',
                   active
-                    ? 'border-white/20 bg-white/[0.08] text-white'
-                    : 'border-transparent text-slate-400 hover:bg-white/[0.04] hover:text-slate-200',
+                    ? 'border-line-strong bg-mist text-ink-950'
+                    : 'border-transparent text-ink-500 hover:bg-mist/70 hover:text-ink-800',
                 )}
               >
-                {Icon ? <Icon className="h-3.5 w-3.5" aria-hidden="true" /> : null}
+                <span className="font-mono text-[9px] tracking-[0.06em] text-ink-400">{button.code}</span>
                 {button.label}
-                <span className={cn('font-mono text-[10.5px]', active ? 'text-slate-300' : 'text-slate-600')}>
+                <span className={cn('font-mono text-[10.5px]', active ? 'text-ink-700' : 'text-ink-400')}>
                   {button.count}
                 </span>
               </button>
             );
           })}
-          <span className="ml-auto text-[11.5px] text-slate-500">
+          <span className="ml-auto text-[11.5px] text-ink-400">
             {pluralize(filtered.length, 'finding')}
             {activeFilterCount > 0 ? ` match ${pluralize(activeFilterCount, 'filter')}` : ' in this snapshot'}
           </span>
@@ -360,21 +346,20 @@ export function FindingsPage() {
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(320px,390px)_minmax(0,1fr)] xl:grid-cols-[minmax(360px,420px)_minmax(0,1fr)]">
         <section className="panel flex min-w-0 flex-col overflow-hidden" aria-label="Findings list">
-          <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3">
-            <span className="text-[12.5px] font-medium text-slate-200">
+          <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+            <span className="text-[12.5px] font-medium text-ink-800">
               Showing {filtered.length} of {total}
             </span>
             {activeFilterCount > 0 ? (
               <button
                 type="button"
                 onClick={clearFilters}
-                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] font-medium text-accent-300 transition hover:text-accent-200"
+                className="inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[11.5px] font-medium text-accent-700 underline decoration-accent-600/30 underline-offset-2 transition-colors hover:decoration-accent-700"
               >
-                <X className="h-3 w-3" aria-hidden="true" />
                 Clear filters
               </button>
             ) : (
-              <span className="font-mono text-[10.5px] uppercase tracking-wider text-slate-600">
+              <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-400">
                 severity → type → hops
               </span>
             )}
@@ -382,17 +367,16 @@ export function FindingsPage() {
 
           {filtered.length === 0 ? (
             <EmptyState
-              icon={Search}
               title="No findings match these filters"
               description="Try a different severity, finding type or search term."
-              className="border-0 bg-transparent py-10 shadow-none"
+              className="border-0 bg-transparent py-10"
             >
               <button type="button" onClick={clearFilters} className={buttonClass('secondary', 'sm')}>
                 Clear all filters
               </button>
             </EmptyState>
           ) : (
-            <div className="max-h-[540px] space-y-1.5 overflow-y-auto p-3 lg:max-h-[calc(100vh-21.5rem)] lg:min-h-[360px]">
+            <div className="max-h-[540px] space-y-1 overflow-y-auto p-2.5 lg:max-h-[calc(100vh-21.5rem)] lg:min-h-[360px]">
               {filtered.map((finding) => (
                 <FindingListItem
                   key={finding.key}
@@ -419,17 +403,15 @@ export function FindingsPage() {
                   to={`/app/graph?finding=${encodeURIComponent(selected.key)}`}
                   className={buttonClass('primary', 'sm')}
                 >
-                  <Network className="h-3.5 w-3.5" aria-hidden="true" />
                   Highlight in graph
                 </Link>
               }
             />
           ) : (
             <EmptyState
-              icon={Search}
               title="Select a finding"
               description="Pick a finding from the list to inspect the proof path behind it."
-              className="border-0 bg-transparent py-12 shadow-none"
+              className="border-0 bg-transparent py-12"
             />
           )}
         </section>

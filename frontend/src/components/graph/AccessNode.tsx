@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { NODE_WIDTH } from '../../lib/graphLayout';
-import { NODE_TYPE_META, SENSITIVITY_META, nodeAccent } from '../../lib/presentation';
+import { NODE_TYPE_META, SENSITIVITY_META } from '../../lib/presentation';
 import type { GraphNode } from '../../lib/types';
 import { cn } from '../../lib/utils';
 
@@ -10,7 +10,7 @@ export type AccessNodeVariant = 'default' | 'highlight' | 'selected' | 'dimmed';
 export type AccessNodeData = {
   node: GraphNode;
   variant: AccessNodeVariant;
-  /** Accent used for the icon, left rail and (when active) border/glow. */
+  /** Ink or accent used for the left rail and active border. */
   accent: string;
 };
 
@@ -19,7 +19,6 @@ export type AccessFlowNode = Node<AccessNodeData, 'access'>;
 export function AccessNode({ data }: NodeProps<AccessFlowNode>) {
   const { node, variant, accent } = data;
   const meta = NODE_TYPE_META[node.nodeType];
-  const Icon = meta.icon;
   const sensitivityMeta = SENSITIVITY_META[node.sensitivity];
   const showSensitivity =
     node.sensitivity !== 'LOW' && node.nodeType !== 'USER' && node.nodeType !== 'GROUP';
@@ -27,24 +26,28 @@ export function AccessNode({ data }: NodeProps<AccessFlowNode>) {
   const selected = variant === 'selected';
   const highlighted = variant === 'highlight';
   const active = selected || highlighted;
-  const accentColor = active ? accent : nodeAccent(node);
+
+  // Ink ramp is monotonic by node type; only active states (selection / audit proof) use accent.
+  const railColor = active ? accent : meta.color;
 
   const style: CSSProperties = {
     width: NODE_WIDTH,
-    borderColor: selected ? accent : highlighted ? `${accent}b3` : undefined,
+    borderColor: selected ? accent : highlighted ? accent : undefined,
+    // Crisp 1px ring (no blur): doubles as the DOM signal for active/highlighted nodes.
     boxShadow: selected
-      ? `0 0 0 2px ${accent}59, 0 0 26px -4px ${accent}aa, 0 18px 34px -22px rgba(0,0,0,0.95)`
+      ? `0 0 0 1.5px ${accent}`
       : highlighted
-        ? `0 0 0 1px ${accent}4d, 0 0 22px -7px ${accent}99, 0 14px 30px -22px rgba(0,0,0,0.95)`
+        ? `0 0 0 1px ${accent}`
         : undefined,
   };
 
   return (
     <div
       className={cn(
-        'relative flex h-full w-full items-center gap-2.5 rounded-[14px] border bg-ink-850/95 px-2.5 transition-[opacity,border-color,box-shadow,background-color] duration-200',
-        dimmed ? 'opacity-25 saturate-[0.45]' : 'opacity-100',
-        active ? 'bg-ink-800' : 'border-white/[0.08] hover:border-white/[0.2] hover:bg-ink-800/90',
+        'relative flex h-full w-full items-center gap-2.5 rounded border bg-paper px-2.5 transition-[opacity,border-color,background-color] duration-150',
+        selected ? 'bg-raised' : highlighted ? 'bg-raised' : 'border-line',
+        dimmed ? 'opacity-25' : 'opacity-100',
+        !active && 'hover:border-line-strong',
       )}
       style={style}
       title={`${node.label} · ${node.externalId} · ${meta.label}${
@@ -53,20 +56,22 @@ export function AccessNode({ data }: NodeProps<AccessFlowNode>) {
       data-node-type={node.nodeType}
     >
       <span
-        className="absolute inset-y-2 left-0 w-[3px] rounded-r-full"
-        style={{ backgroundColor: accentColor, opacity: active ? 1 : 0.7 }}
+        className="absolute inset-y-0 left-0 w-[3px]"
+        style={{ backgroundColor: active ? railColor : `${railColor}`, opacity: active ? 1 : 0.75 }}
         aria-hidden="true"
       />
       <span
-        className="ml-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-white/[0.05]"
-        style={{ backgroundColor: `${accentColor}1c`, color: accentColor }}
+        className="ml-1 flex h-7 w-8 shrink-0 items-center justify-center rounded-sm border border-line bg-canvas font-mono text-[9px] font-semibold tracking-[0.06em]"
+        style={{ color: active ? '#17150F' : meta.color }}
         aria-hidden="true"
       >
-        <Icon className="h-4 w-4" />
+        {meta.code}
       </span>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[12px] font-medium leading-tight text-slate-100">{node.label}</div>
-        <div className="mt-1 truncate font-mono text-[9.5px] leading-none text-slate-500">{node.externalId}</div>
+        <div className="truncate text-[12px] font-medium leading-tight tracking-[-0.005em] text-ink-950">
+          {node.label}
+        </div>
+        <div className="mt-1 truncate font-mono text-[9px] leading-none text-ink-400">{node.externalId}</div>
       </div>
       {showSensitivity ? (
         <span
@@ -74,15 +79,12 @@ export function AccessNode({ data }: NodeProps<AccessFlowNode>) {
           title={`${sensitivityMeta.label} sensitivity`}
         >
           <span
-            className="h-2 w-2 rounded-full"
-            style={{
-              backgroundColor: sensitivityMeta.color,
-              boxShadow: active ? `0 0 8px ${sensitivityMeta.color}` : undefined,
-            }}
+            className="h-1.5 w-1.5 rounded-[1px]"
+            style={{ backgroundColor: sensitivityMeta.color }}
             aria-hidden="true"
           />
           <span
-            className="font-mono text-[8px] font-semibold uppercase leading-none tracking-wider"
+            className="font-mono text-[8px] font-semibold uppercase leading-none tracking-[0.08em]"
             style={{ color: sensitivityMeta.color }}
             aria-hidden="true"
           >

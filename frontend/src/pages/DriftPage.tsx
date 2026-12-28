@@ -1,22 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowLeftRight,
-  ArrowRight,
-  ChevronDown,
-  ChevronUp,
-  CircleAlert,
-  GitBranch,
-  GitCompareArrows,
-  Minus,
-  Network,
-  Plus,
-  ShieldCheck,
-  Sparkles,
-  Upload,
-  type LucideIcon,
-} from 'lucide-react';
 import { NoSnapshots } from '../components/NoSnapshots';
 import { PathView } from '../components/PathView';
 import {
@@ -66,11 +50,11 @@ function SnapshotPicker({
   const selected = snapshots.find((snapshot) => snapshot.id === value);
   return (
     <label className="block min-w-0 flex-1">
-      <span className="mb-1.5 flex items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-slate-500">
+      <span className="mb-1.5 flex items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-ink-400">
         <span
           className={cn(
-            'h-1.5 w-1.5 rounded-full',
-            tone === 'base' ? 'bg-slate-400' : 'bg-accent-300',
+            'h-1.5 w-1.5 rounded-[1px]',
+            tone === 'base' ? 'bg-ink-400' : 'bg-accent-600',
           )}
           aria-hidden="true"
         />
@@ -80,7 +64,7 @@ function SnapshotPicker({
         <select
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="h-11 w-full cursor-pointer appearance-none truncate rounded-xl border border-white/10 bg-ink-900/80 pl-3.5 pr-9 text-[13px] font-medium text-slate-100 outline-none transition hover:border-white/20 focus:border-accent-400/60 focus:ring-2 focus:ring-accent-400/20"
+          className="h-11 w-full cursor-pointer appearance-none truncate rounded border border-line bg-paper pl-3.5 pr-9 font-mono text-[11.5px] font-medium text-ink-900 outline-none transition-colors hover:border-line-strong focus:border-accent-600 focus-visible:ring-2 focus-visible:ring-accent-600/30"
         >
           {snapshots.map((snapshot) => (
             <option key={snapshot.id} value={snapshot.id}>
@@ -88,13 +72,15 @@ function SnapshotPicker({
             </option>
           ))}
         </select>
-        <ChevronDown
-          className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+        <span
+          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[10px] text-ink-400"
           aria-hidden="true"
-        />
+        >
+          ▾
+        </span>
       </div>
       {selected ? (
-        <span className="mt-1.5 block text-[11px] text-slate-500">
+        <span className="mt-1.5 block text-[11px] text-ink-400">
           Captured {formatDateShort(selected.createdAt)} · {timeAgo(selected.createdAt)} · {selected.source === 'demo' ? 'demo dataset' : selected.source.replace('upload_', '').toUpperCase() + ' upload'}
         </span>
       ) : null}
@@ -103,52 +89,33 @@ function SnapshotPicker({
 }
 
 function DeltaTile({
-  icon: Icon,
-  accent,
   label,
   value,
   sub,
   footer,
 }: {
-  icon: LucideIcon;
-  accent: string;
   label: string;
   value: string;
   sub: string;
   footer?: string;
 }) {
   return (
-    <div className="panel relative overflow-hidden p-5">
-      <div
-        className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full blur-2xl"
-        style={{ backgroundColor: `${accent}1c` }}
-        aria-hidden="true"
-      />
-      <div className="relative flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400">{label}</div>
-          <div className="mt-2.5 text-[32px] font-semibold leading-none tracking-tight" style={{ color: accent }}>
-            {value}
-          </div>
-        </div>
-        <span
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.06]"
-          style={{ backgroundColor: `${accent}1a`, color: accent }}
-        >
-          <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-        </span>
+    <div className="min-w-0 bg-paper p-5">
+      <div className="font-mono text-[9.5px] font-medium uppercase tracking-[0.14em] text-ink-400">{label}</div>
+      <div className="mt-2.5 text-[32px] font-semibold leading-none tracking-[-0.03em] text-ink-950">
+        {value}
       </div>
-      <div className="relative mt-3 text-[12.5px] leading-relaxed text-slate-400">{sub}</div>
-      {footer ? <div className="relative mt-2 font-mono text-[10.5px] text-slate-500">{footer}</div> : null}
+      <div className="mt-3 text-[12.5px] leading-relaxed text-ink-600">{sub}</div>
+      {footer ? <div className="mt-2 font-mono text-[10.5px] text-ink-400">{footer}</div> : null}
     </div>
   );
 }
 
 function EdgeTypePill({ type }: { type: DriftEdge['edgeType'] }) {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-wider text-slate-300">
+    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-line bg-canvas px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.06em] text-ink-700">
       {type}
-      <span className="font-sans text-[10px] normal-case tracking-normal text-slate-500">{edgeTypeLabel(type)}</span>
+      <span className="font-sans text-[10px] normal-case tracking-normal text-ink-400">{edgeTypeLabel(type)}</span>
     </span>
   );
 }
@@ -166,51 +133,43 @@ function EdgeChangeRow({
 }) {
   const positive = tone === 'added';
   return (
-    <div
-      className={cn(
-        'rounded-xl border p-3',
-        positive
-          ? 'border-emerald-400/15 bg-emerald-500/[0.035]'
-          : 'border-rose-400/15 bg-rose-500/[0.035]',
-      )}
-    >
+    <div className="rounded border border-line bg-paper p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
             <span
               className={cn(
-                'inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-wider',
-                positive ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300',
+                'inline-flex shrink-0 items-center rounded-sm px-1.5 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-[0.08em]',
+                positive ? 'bg-ink-950 text-paper' : 'border border-line-strong bg-canvas text-ink-700',
               )}
             >
-              {positive ? <Plus className="h-2.5 w-2.5" aria-hidden="true" /> : <Minus className="h-2.5 w-2.5" aria-hidden="true" />}
-              {positive ? 'Added' : 'Removed'}
+              {positive ? '+ Added' : '− Removed'}
             </span>
-            <span className="font-medium text-slate-100">{edge.sourceLabel}</span>
-            <ArrowRight className="h-3 w-3 shrink-0 text-slate-500" aria-hidden="true" />
-            <span className="font-medium text-slate-100">{edge.targetLabel}</span>
+            <span className="font-medium text-ink-950">{edge.sourceLabel}</span>
+            <span className="text-[11px] text-ink-400" aria-hidden="true">
+              →
+            </span>
+            <span className="font-medium text-ink-950">{edge.targetLabel}</span>
           </div>
-          <div className="mt-1.5 break-all font-mono text-[10.5px] text-slate-500">
+          <div className="mt-1.5 break-all font-mono text-[10.5px] text-ink-400">
             {edge.source} → {edge.target}
           </div>
         </div>
         <EdgeTypePill type={edge.edgeType} />
       </div>
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] pt-2 text-[11.5px]">
-        <span className="text-slate-500">
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-[11.5px]">
+        <span className="text-ink-500">
           {triggered > 0 ? (
             <>
               Sits on the proof path of{' '}
-              <span className={cn('font-mono font-medium', positive ? 'text-emerald-200' : 'text-rose-200')}>
-                {triggered}
-              </span>{' '}
+              <span className="font-mono font-semibold text-ink-950">{triggered}</span>{' '}
               {activeFindingsLabel}
             </>
           ) : (
             `No ${positive ? 'new' : 'resolved'} findings depend on this edge`
           )}
         </span>
-        <span className="font-mono text-[10px] text-slate-600">triggering edge</span>
+        <span className="font-mono text-[10px] text-ink-400">triggering edge</span>
       </div>
     </div>
   );
@@ -237,19 +196,17 @@ function DriftFindingCard({
   return (
     <div
       className={cn(
-        'relative overflow-hidden rounded-xl border transition',
-        positive
-          ? open
-            ? 'border-rose-400/30 bg-rose-500/[0.04]'
-            : 'border-white/[0.07] bg-white/[0.02] hover:border-white/[0.14]'
-          : open
-            ? 'border-emerald-400/30 bg-emerald-500/[0.04]'
-            : 'border-emerald-400/15 bg-emerald-500/[0.025] hover:border-emerald-400/30',
+        'relative overflow-hidden rounded border transition-colors',
+        open
+          ? 'border-line-strong bg-raised'
+          : positive
+            ? 'border-line bg-paper hover:border-line-strong'
+            : 'border-line bg-paper hover:border-line-strong',
       )}
     >
       <span
-        className="absolute inset-y-3 left-0 w-[3px] rounded-r-full"
-        style={{ backgroundColor: positive ? severity.color : '#34d399' }}
+        className="absolute inset-y-0 left-0 w-[3px]"
+        style={{ backgroundColor: positive ? severity.color : '#B8B2A4' }}
         aria-hidden="true"
       />
       <button
@@ -263,19 +220,21 @@ function DriftFindingCard({
             <SeverityBadge severity={finding.severity} />
             <FindingTypeBadge type={finding.findingType} />
             {!positive ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-emerald-300">
+              <span className="inline-flex items-center rounded-sm border border-line-strong bg-canvas px-2 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-[0.08em] text-ink-700">
                 Resolved
               </span>
             ) : null}
           </div>
-          <div className="mt-2 text-[13px] font-medium leading-snug text-slate-100">{finding.title}</div>
-          <div className="mt-1 font-mono text-[10.5px] text-slate-500">
+          <div className="mt-2 text-[13px] font-medium leading-snug tracking-[-0.005em] text-ink-950">
+            {finding.title}
+          </div>
+          <div className="mt-1 font-mono text-[10.5px] text-ink-400">
             {finding.sourceExternalId}
             {finding.targetExternalId ? ` → ${finding.targetExternalId}` : ''} · {pluralize(finding.path.edges.length, 'edge')}
           </div>
           {triggeringEdges.length > 0 ? (
             <div className="mt-2.5 space-y-1.5">
-              <div className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-slate-500">
+              <div className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink-400">
                 {positive ? 'Triggered by added edge' : 'Resolved by removed edge'}
                 {triggeringEdges.length > 1 ? 's' : ''}
               </div>
@@ -283,30 +242,25 @@ function DriftFindingCard({
                 {triggeringEdges.map((edge) => (
                   <span
                     key={edgeKey(edge)}
-                    className={cn(
-                      'inline-flex max-w-full flex-wrap items-center gap-x-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px]',
-                      positive
-                        ? 'border-emerald-400/20 bg-emerald-500/[0.07] text-emerald-100'
-                        : 'border-rose-400/20 bg-rose-500/[0.07] text-rose-100',
-                    )}
+                    className="inline-flex max-w-full flex-wrap items-center gap-x-1 rounded-sm border border-line bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-ink-700"
                   >
-                    <span className="break-all">{edge.sourceLabel}</span>
-                    <span className="opacity-70">—[{edge.edgeType}]→</span>
-                    <span className="break-all">{edge.targetLabel}</span>
+                    <span className="break-all text-ink-900">{edge.sourceLabel}</span>
+                    <span className="text-accent-700">—[{edge.edgeType}]→</span>
+                    <span className="break-all text-ink-900">{edge.targetLabel}</span>
                   </span>
                 ))}
               </div>
             </div>
           ) : null}
         </div>
-        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.07] bg-white/[0.03] text-slate-400">
-          {open ? <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" /> : <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />}
+        <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border border-line bg-canvas font-mono text-[12px] leading-none text-ink-500">
+          {open ? '−' : '+'}
         </span>
       </button>
 
       {open ? (
-        <div className="border-t border-white/[0.06] px-4 py-4">
-          <p className="mb-3 text-[12.5px] leading-relaxed text-slate-400">{finding.description}</p>
+        <div className="border-t border-line px-4 py-4">
+          <p className="mb-3 text-[12.5px] leading-relaxed text-ink-500">{finding.description}</p>
           <PathView finding={finding} emphasizedEdges={emphasized} />
         </div>
       ) : null}
@@ -314,7 +268,7 @@ function DriftFindingCard({
   );
 }
 
-function riskHeadline(summary: DriftSummary): { tone: 'rose' | 'amber' | 'emerald' | 'info'; title: string; body: string } {
+function riskHeadline(summary: DriftSummary): { tone: 'severe' | 'neutral' | 'reduced' | 'info'; title: string; body: string } {
   const newTotal = summary.newFindingCount;
   const hasNew = newTotal > 0;
   const newBreakdown = [
@@ -325,26 +279,26 @@ function riskHeadline(summary: DriftSummary): { tone: 'rose' | 'amber' | 'emeral
     const severe = summary.newCriticalEscalationPathCount > 0 || summary.newCycleCount > 0;
     const pieces: string[] = [];
     pieces.push(
-      `${summary.addedEdgeCount} added ${pluralize(summary.addedEdgeCount, 'edge')} introduced ${newTotal} new ${pluralize(newTotal, 'finding')}`,
+      `${pluralize(summary.addedEdgeCount, 'added edge')} introduced ${pluralize(newTotal, 'new finding')}`,
     );
     pieces.push(`(${newBreakdown.join(' / ')} escalation paths`);
     if (summary.newCycleCount > 0) pieces[pieces.length - 1] += `, ${summary.newCycleCount} new ${summary.newCycleCount === 1 ? 'cycle' : 'cycles'}`;
     if (summary.newShadowAdminCount > 0) pieces[pieces.length - 1] += `, ${summary.newShadowAdminCount} new shadow ${summary.newShadowAdminCount === 1 ? 'admin' : 'admins'}`;
     pieces[pieces.length - 1] += ')';
     if (summary.resolvedFindingCount > 0) {
-      pieces.push(`while ${summary.resolvedFindingCount} ${pluralize(summary.resolvedFindingCount, 'finding')} resolved`);
+      pieces.push(`while ${pluralize(summary.resolvedFindingCount, 'finding')} resolved`);
     }
     return {
-      tone: severe ? 'rose' : 'amber',
+      tone: severe ? 'severe' : 'neutral',
       title: severe ? 'Risk increased between these snapshots' : 'New exposure appeared between these snapshots',
       body: `${pieces.join(' ')}.`,
     };
   }
   if (summary.resolvedFindingCount > 0) {
     return {
-      tone: 'emerald',
+      tone: 'reduced',
       title: 'Risk reduced — no new findings introduced',
-      body: `${summary.removedEdgeCount} removed ${pluralize(summary.removedEdgeCount, 'edge')} resolved ${summary.resolvedFindingCount} ${pluralize(summary.resolvedFindingCount, 'finding')} (${summary.resolvedEscalationPathCount} paths, ${summary.resolvedCycleCount} cycles, ${summary.resolvedShadowAdminCount} shadow admins), and the change introduced nothing new.`,
+      body: `${pluralize(summary.removedEdgeCount, 'removed edge')} resolved ${pluralize(summary.resolvedFindingCount, 'finding')} (${summary.resolvedEscalationPathCount} paths, ${summary.resolvedCycleCount} cycles, ${summary.resolvedShadowAdminCount} shadow admins), and the change introduced nothing new.`,
     };
   }
   if (
@@ -364,29 +318,6 @@ function riskHeadline(summary: DriftSummary): { tone: 'rose' | 'amber' | 'emeral
   };
 }
 
-const BANNER_TONE: Record<'rose' | 'amber' | 'emerald' | 'info', { box: string; icon: string; title: string }> = {
-  rose: {
-    box: 'border-rose-400/25 bg-gradient-to-r from-rose-500/[0.10] via-rose-500/[0.04] to-transparent',
-    icon: 'border-rose-400/25 bg-rose-500/10 text-rose-300',
-    title: 'text-rose-100',
-  },
-  amber: {
-    box: 'border-amber-400/25 bg-gradient-to-r from-amber-500/[0.10] via-amber-500/[0.04] to-transparent',
-    icon: 'border-amber-400/25 bg-amber-500/10 text-amber-300',
-    title: 'text-amber-100',
-  },
-  emerald: {
-    box: 'border-emerald-400/25 bg-gradient-to-r from-emerald-500/[0.10] via-emerald-500/[0.04] to-transparent',
-    icon: 'border-emerald-400/25 bg-emerald-500/10 text-emerald-300',
-    title: 'text-emerald-100',
-  },
-  info: {
-    box: 'border-cyan-400/20 bg-gradient-to-r from-cyan-500/[0.08] via-cyan-500/[0.03] to-transparent',
-    icon: 'border-cyan-400/25 bg-cyan-500/10 text-cyan-300',
-    title: 'text-cyan-50',
-  },
-};
-
 /* -------------------------------------------------------------------------- */
 /* Results                                                                    */
 /* -------------------------------------------------------------------------- */
@@ -400,60 +331,48 @@ function DriftResults({
 }) {
   const { base, compare, summary, addedEdges, removedEdges, newFindings, resolvedFindings } = report;
   const headline = riskHeadline(summary);
-  const tone = BANNER_TONE[headline.tone];
   const [showAllNew, setShowAllNew] = useState(false);
   const visibleNew = showAllNew ? newFindings : newFindings.slice(0, 6);
   const resolvedDefaultOpen = resolvedFindings.length <= 3;
 
   return (
     <div className="space-y-5">
-      {/* Headline banner */}
-      <section className={cn('relative overflow-hidden rounded-2xl border px-5 py-5 sm:px-6', tone.box)}>
+      {/* Headline verdict */}
+      <section
+        className={cn(
+          'panel px-5 py-5 sm:px-6',
+          headline.tone === 'severe' && 'border-l-[3px] border-l-ink-950',
+          headline.tone === 'reduced' && 'border-l-[3px] border-l-ink-500',
+        )}
+      >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex items-start gap-3.5">
-            <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border', tone.icon)}>
-              {headline.tone === 'emerald' ? (
-                <ShieldCheck className="h-[18px] w-[18px]" aria-hidden="true" />
-              ) : headline.tone === 'info' ? (
-                <GitCompareArrows className="h-[18px] w-[18px]" aria-hidden="true" />
-              ) : (
-                <CircleAlert className="h-[18px] w-[18px]" aria-hidden="true" />
-              )}
-            </span>
-            <div className="min-w-0">
-              <div className="eyebrow text-slate-400">Drift verdict</div>
-              <h2 className={cn('mt-1 text-[18px] font-semibold tracking-tight sm:text-xl', tone.title)}>
-                {headline.title}
-              </h2>
-              <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-slate-300/90">{headline.body}</p>
-            </div>
+          <div className="min-w-0">
+            <div className="eyebrow">Drift verdict</div>
+            <h2 className="mt-1.5 text-[19px] font-semibold tracking-[-0.025em] text-ink-950 sm:text-[22px]">
+              {headline.title}
+            </h2>
+            <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-ink-600">{headline.body}</p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-end">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] text-emerald-200">
-              <Plus className="h-3 w-3" aria-hidden="true" />
-              {addedEdges.length} added
+            <span className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-canvas px-2.5 py-1 font-mono text-[10.5px] text-ink-800">
+              <span className="font-semibold text-ink-950">+{addedEdges.length}</span> added
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/25 bg-rose-500/10 px-2.5 py-1 font-mono text-[11px] text-rose-200">
-              <Minus className="h-3 w-3" aria-hidden="true" />
-              {removedEdges.length} removed
+            <span className="inline-flex items-center gap-1.5 rounded-sm border border-line bg-canvas px-2.5 py-1 font-mono text-[10.5px] text-ink-800">
+              <span className="font-semibold text-ink-950">−{removedEdges.length}</span> removed
             </span>
           </div>
         </div>
       </section>
 
-      {/* Delta tiles */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Delta ledger */}
+      <div className="grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
         <DeltaTile
-          icon={CircleAlert}
-          accent={summary.newFindingCount > 0 ? '#fb7185' : '#94a3b8'}
           label="New findings"
           value={`+${summary.newFindingCount}`}
           sub={`${summary.newEscalationPathCount} escalation ${pluralize(summary.newEscalationPathCount, 'path')} · ${summary.newCycleCount} cycles · ${summary.newShadowAdminCount} shadow admins`}
           footer={`${summary.persistingFindingCount} findings persist across both snapshots`}
         />
         <DeltaTile
-          icon={GitBranch}
-          accent={summary.newCriticalEscalationPathCount > 0 ? '#fb923c' : '#94a3b8'}
           label="New critical escalation paths"
           value={`+${summary.newCriticalEscalationPathCount}`}
           sub={`${summary.newHighEscalationPathCount} new high escalation ${pluralize(summary.newHighEscalationPathCount, 'path')} · ${summary.newCycleCount} new ${pluralize(summary.newCycleCount, 'cycle')} · ${summary.newShadowAdminCount} new shadow ${pluralize(summary.newShadowAdminCount, 'admin')}`}
@@ -464,8 +383,6 @@ function DriftResults({
           }
         />
         <DeltaTile
-          icon={ShieldCheck}
-          accent={summary.resolvedFindingCount > 0 ? '#34d399' : '#94a3b8'}
           label="Resolved findings"
           value={summary.resolvedFindingCount > 0 ? `−${summary.resolvedFindingCount}` : '0'}
           sub={`${summary.resolvedEscalationPathCount} paths · ${summary.resolvedCycleCount} cycles · ${summary.resolvedShadowAdminCount} shadow admins`}
@@ -476,8 +393,6 @@ function DriftResults({
           }
         />
         <DeltaTile
-          icon={GitCompareArrows}
-          accent="#22d3ee"
           label="Edges added / removed"
           value={`+${summary.addedEdgeCount} / −${summary.removedEdgeCount}`}
           sub={`${summary.addedNodeCount} added, ${summary.removedNodeCount} removed and ${summary.changedNodeCount} changed nodes`}
@@ -486,29 +401,28 @@ function DriftResults({
       </div>
 
       {/* Ledger strip */}
-      <div className="panel flex flex-wrap items-center gap-x-7 gap-y-2 px-4 py-3 text-[12px] text-slate-400 sm:px-5">
+      <div className="panel flex flex-wrap items-center gap-x-7 gap-y-2 px-4 py-3 text-[12px] text-ink-500 sm:px-5">
         <span>
-          <span className="text-slate-500">Persisting findings</span>{' '}
-          <span className="font-mono text-slate-100">{summary.persistingFindingCount}</span>
+          <span className="text-ink-400">Persisting findings</span>{' '}
+          <span className="font-mono text-ink-900">{summary.persistingFindingCount}</span>
         </span>
         <span>
-          <span className="text-slate-500">New critical findings</span>{' '}
-          <span className="font-mono text-rose-200">+{summary.newCriticalFindingCount}</span>
+          <span className="text-ink-400">New critical findings</span>{' '}
+          <span className="font-mono font-medium text-ink-950">+{summary.newCriticalFindingCount}</span>
         </span>
         <span>
-          <span className="text-slate-500">Resolved critical findings</span>{' '}
-          <span className="font-mono text-emerald-200">−{summary.resolvedCriticalFindingCount}</span>
+          <span className="text-ink-400">Resolved critical findings</span>{' '}
+          <span className="font-mono text-ink-600">−{summary.resolvedCriticalFindingCount}</span>
         </span>
         <span>
-          <span className="text-slate-500">Source</span>{' '}
+          <span className="text-ink-400">Source</span>{' '}
           <SourceBadge source={compare.source} className="ml-1 align-middle" />
         </span>
         <button
           type="button"
           onClick={onOpenCompare}
-          className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12px] font-medium text-accent-300 transition hover:bg-accent-400/10 hover:text-accent-200"
+          className="ml-auto inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-[12px] font-medium text-accent-700 underline decoration-accent-600/30 underline-offset-2 transition-colors hover:decoration-accent-700"
         >
-          <Network className="h-3.5 w-3.5" aria-hidden="true" />
           Open compare snapshot in graph
         </button>
       </div>
@@ -517,28 +431,27 @@ function DriftResults({
         {/* Left: edge & node changes */}
         <div className="min-w-0 space-y-5 xl:col-span-5">
           <section className="panel p-5 sm:p-6">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start justify-between gap-3 border-b border-line pb-4">
               <div>
-                <h2 className="text-[15px] font-semibold tracking-tight text-white">Edge changes</h2>
-                <p className="mt-1 text-[12.5px] leading-relaxed text-slate-500">
+                <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink-950">Edge changes</h2>
+                <p className="mt-1 text-[12.5px] leading-relaxed text-ink-500">
                   What moved in the access graph — and how many drift findings each edge sits on.
                 </p>
               </div>
-              <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 font-mono text-[10.5px] text-slate-400">
+              <span className="shrink-0 rounded-sm border border-line bg-canvas px-2 py-0.5 font-mono text-[10.5px] text-ink-600">
                 {addedEdges.length + removedEdges.length} changed
               </span>
             </div>
 
             <div className="mt-5">
-              <div className="mb-2.5 flex items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-emerald-300/90">
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <div className="mb-2.5 flex items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-ink-700">
                 Added edges
-                <span className="rounded-full border border-emerald-400/20 bg-emerald-500/10 px-1.5 py-0.2 text-[10px] text-emerald-200">
+                <span className="rounded-sm border border-line bg-canvas px-1.5 py-0.2 font-mono text-[10px] text-ink-700">
                   {addedEdges.length}
                 </span>
               </div>
               {addedEdges.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-white/[0.07] px-3 py-3 text-[12.5px] text-slate-500">
+                <p className="rounded border border-dashed border-line px-3 py-3 text-[12.5px] text-ink-400">
                   No edges were added in the compare snapshot.
                 </p>
               ) : (
@@ -557,15 +470,14 @@ function DriftResults({
             </div>
 
             <div className="mt-6">
-              <div className="mb-2.5 flex items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-rose-300/90">
-                <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+              <div className="mb-2.5 flex items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-ink-500">
                 Removed edges
-                <span className="rounded-full border border-rose-400/20 bg-rose-500/10 px-1.5 py-0.2 text-[10px] text-rose-200">
+                <span className="rounded-sm border border-line bg-canvas px-1.5 py-0.2 font-mono text-[10px] text-ink-600">
                   {removedEdges.length}
                 </span>
               </div>
               {removedEdges.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-white/[0.07] px-3 py-3 text-[12.5px] text-slate-500">
+                <p className="rounded border border-dashed border-line px-3 py-3 text-[12.5px] text-ink-400">
                   No edges were removed in the compare snapshot.
                 </p>
               ) : (
@@ -585,51 +497,50 @@ function DriftResults({
           </section>
 
           <section className="panel p-5 sm:p-6">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start justify-between gap-3 border-b border-line pb-4">
               <div>
-                <h2 className="text-[15px] font-semibold tracking-tight text-white">Node changes</h2>
-                <p className="mt-1 text-[12.5px] text-slate-500">
+                <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink-950">Node changes</h2>
+                <p className="mt-1 text-[12.5px] text-ink-500">
                   Identities, groups, roles, policies and resources present in each snapshot.
                 </p>
               </div>
             </div>
             {summary.addedNodeCount + summary.removedNodeCount + summary.changedNodeCount === 0 ? (
-              <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-white/[0.05] bg-white/[0.02] px-3.5 py-3 text-[12.5px] text-slate-400">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-300/80" aria-hidden="true" />
+              <div className="mt-4 border-l-2 border-ink-950 bg-canvas px-3.5 py-3 text-[12.5px] leading-relaxed text-ink-600">
                 Node inventory unchanged — {base.totalNodes} nodes with identical types, labels and sensitivities in both
                 snapshots.
               </div>
             ) : (
-              <div className="mt-4 space-y-3">
+              <div className="mt-4 space-y-2">
                 {report.addedNodes.map((node) => (
-                  <div key={`added-${node.externalId}`} className="rounded-xl border border-emerald-400/15 bg-emerald-500/[0.035] px-3 py-2">
+                  <div key={`added-${node.externalId}`} className="rounded border border-line bg-paper px-3 py-2">
                     <div className="flex items-center justify-between gap-2 text-[12.5px]">
-                      <span className="font-medium text-slate-100">{node.label}</span>
-                      <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-emerald-300">Added</span>
+                      <span className="font-medium text-ink-950">{node.label}</span>
+                      <span className="rounded-sm bg-ink-950 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-paper">Added</span>
                     </div>
-                    <div className="mt-0.5 font-mono text-[10.5px] text-slate-500">
+                    <div className="mt-0.5 font-mono text-[10.5px] text-ink-400">
                       {node.externalId} · {node.nodeType} · {node.sensitivity}
                     </div>
                   </div>
                 ))}
                 {report.removedNodes.map((node) => (
-                  <div key={`removed-${node.externalId}`} className="rounded-xl border border-rose-400/15 bg-rose-500/[0.035] px-3 py-2">
+                  <div key={`removed-${node.externalId}`} className="rounded border border-line bg-paper px-3 py-2">
                     <div className="flex items-center justify-between gap-2 text-[12.5px]">
-                      <span className="font-medium text-slate-100">{node.label}</span>
-                      <span className="rounded-md bg-rose-500/15 px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-rose-300">Removed</span>
+                      <span className="font-medium text-ink-950">{node.label}</span>
+                      <span className="rounded-sm border border-line-strong bg-canvas px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-ink-700">Removed</span>
                     </div>
-                    <div className="mt-0.5 font-mono text-[10.5px] text-slate-500">
+                    <div className="mt-0.5 font-mono text-[10.5px] text-ink-400">
                       {node.externalId} · {node.nodeType} · {node.sensitivity}
                     </div>
                   </div>
                 ))}
                 {report.changedNodes.map((node) => (
-                  <div key={`changed-${node.externalId}`} className="rounded-xl border border-amber-400/15 bg-amber-500/[0.035] px-3 py-2">
+                  <div key={`changed-${node.externalId}`} className="rounded border border-line bg-paper px-3 py-2">
                     <div className="flex items-center justify-between gap-2 text-[12.5px]">
-                      <span className="font-medium text-slate-100">{node.externalId}</span>
-                      <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-amber-300">Changed</span>
+                      <span className="font-medium text-ink-950">{node.externalId}</span>
+                      <span className="rounded-sm border border-line bg-canvas px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-ink-600">Changed</span>
                     </div>
-                    <div className="mt-1 font-mono text-[10.5px] text-slate-400">
+                    <div className="mt-1 font-mono text-[10.5px] text-ink-500">
                       {node.beforeLabel} ({node.beforeNodeType}, {node.beforeSensitivity}) → {node.afterLabel} ({node.afterNodeType}, {node.afterSensitivity})
                     </div>
                   </div>
@@ -642,34 +553,24 @@ function DriftResults({
         {/* Right: new & resolved findings */}
         <div className="min-w-0 space-y-5 xl:col-span-7">
           <section className="panel p-5 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
               <div>
-                <h2 className="text-[15px] font-semibold tracking-tight text-white">New findings</h2>
-                <p className="mt-1 max-w-xl text-[12.5px] leading-relaxed text-slate-500">
-                  Present in <span className="text-slate-300">{compare.label}</span> but not in{' '}
-                  <span className="text-slate-300">{base.label}</span>. Expand a row to see the proof path with the
+                <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink-950">New findings</h2>
+                <p className="mt-1 max-w-xl text-[12.5px] leading-relaxed text-ink-500">
+                  Present in <span className="text-ink-800">{compare.label}</span> but not in{' '}
+                  <span className="text-ink-800">{base.label}</span>. Expand a row to see the proof path with the
                   triggering added edge highlighted.
                 </p>
               </div>
-              <span
-                className={cn(
-                  'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px]',
-                  newFindings.length > 0
-                    ? 'border-rose-400/25 bg-rose-500/10 text-rose-200'
-                    : 'border-emerald-400/25 bg-emerald-500/10 text-emerald-200',
-                )}
-              >
+              <span className="inline-flex shrink-0 items-center rounded-sm border border-line-strong bg-canvas px-2.5 py-1 font-mono text-[10.5px] text-ink-800">
                 {newFindings.length} new
               </span>
             </div>
 
             {newFindings.length === 0 ? (
-              <div className="mt-4 flex items-start gap-3 rounded-xl border border-emerald-400/15 bg-emerald-500/[0.04] px-4 py-4">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
-                <div className="text-[12.5px] leading-relaxed text-slate-300">
-                  <span className="font-medium text-emerald-200">No new findings.</span> This change did not introduce
-                  any new escalation paths, circular inheritance or shadow admins.
-                </div>
+              <div className="mt-4 border-l-2 border-ink-400 bg-canvas px-4 py-4 text-[12.5px] leading-relaxed text-ink-600">
+                <span className="font-medium text-ink-950">No new findings.</span> This change did not introduce
+                any new escalation paths, circular inheritance or shadow admins.
               </div>
             ) : (
               <>
@@ -679,11 +580,10 @@ function DriftResults({
                   ))}
                 </div>
                 {newFindings.length > 6 ? (
-                  <div className="mt-3 flex justify-center">
+                  <div className="mt-4 flex justify-center">
                     <Button
                       variant="secondary"
                       size="sm"
-                      icon={showAllNew ? ChevronUp : ChevronDown}
                       onClick={() => setShowAllNew((value) => !value)}
                     >
                       {showAllNew ? 'Show fewer' : `Show all ${newFindings.length} new findings`}
@@ -695,29 +595,22 @@ function DriftResults({
           </section>
 
           <section className="panel p-5 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
               <div>
-                <h2 className="text-[15px] font-semibold tracking-tight text-white">Resolved findings</h2>
-                <p className="mt-1 max-w-xl text-[12.5px] leading-relaxed text-slate-500">
-                  Present in <span className="text-slate-300">{base.label}</span> but no longer in{' '}
-                  <span className="text-slate-300">{compare.label}</span>. The removed edge on each proof path is
+                <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink-950">Resolved findings</h2>
+                <p className="mt-1 max-w-xl text-[12.5px] leading-relaxed text-ink-500">
+                  Present in <span className="text-ink-800">{base.label}</span> but no longer in{' '}
+                  <span className="text-ink-800">{compare.label}</span>. The removed edge on each proof path is
                   highlighted.
                 </p>
               </div>
-              <span
-                className={cn(
-                  'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px]',
-                  resolvedFindings.length > 0
-                    ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-200'
-                    : 'border-white/[0.08] bg-white/[0.03] text-slate-400',
-                )}
-              >
+              <span className="inline-flex shrink-0 items-center rounded-sm border border-line-strong bg-canvas px-2.5 py-1 font-mono text-[10.5px] text-ink-800">
                 {resolvedFindings.length} resolved
               </span>
             </div>
 
             {resolvedFindings.length === 0 ? (
-              <p className="mt-4 rounded-xl border border-dashed border-white/[0.07] px-4 py-4 text-[12.5px] text-slate-500">
+              <p className="mt-4 rounded border border-dashed border-line px-4 py-4 text-[12.5px] text-ink-400">
                 Nothing was resolved by this change — every finding in the base snapshot still exists in the compare
                 snapshot.
               </p>
@@ -857,15 +750,13 @@ export function DriftPage() {
           description="Compare two snapshots to see which edges changed, which findings appeared and which were resolved."
         />
         <EmptyState
-          icon={GitCompareArrows}
           title="Drift needs two snapshots"
           description={`This workspace has ${pluralize(snapshots.length, 'snapshot')}. Add the enterprise demo pair — a baseline and a post-change snapshot — or upload another export to compare against ${snapshots[0].label}.`}
         >
-          <Button icon={Sparkles} loading={demoMutation.isPending} onClick={() => demoMutation.mutate()}>
+          <Button loading={demoMutation.isPending} onClick={() => demoMutation.mutate()}>
             {demoMutation.isPending ? 'Seeding demo snapshots…' : 'Load enterprise demo pair'}
           </Button>
           <Link to="/app/snapshots#upload" className={buttonClass('secondary', 'md')}>
-            <Upload className="h-4 w-4" aria-hidden="true" />
             Upload a snapshot
           </Link>
         </EmptyState>
@@ -900,11 +791,11 @@ export function DriftPage() {
             <button
               type="button"
               onClick={handleSwap}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-slate-300 transition hover:border-accent-400/40 hover:bg-accent-400/10 hover:text-accent-200"
+              className="inline-flex h-10 items-center justify-center rounded border border-line bg-paper px-3 font-mono text-[9.5px] uppercase tracking-[0.08em] text-ink-700 transition-colors hover:border-line-strong hover:bg-mist hover:text-ink-950"
               title="Swap base and compare snapshots"
               aria-label="Swap base and compare snapshots"
             >
-              <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
+              ⇄ Swap
             </button>
           </div>
           <SnapshotPicker

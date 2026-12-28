@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Lock, Mail, Sparkles } from 'lucide-react';
 import { AuthLayout } from '../components/AuthLayout';
 import { Button, Notice, TextInput } from '../components/ui';
 import { useAuth } from '../lib/auth';
@@ -60,8 +59,10 @@ export function LoginPage() {
   return (
     <AuthLayout>
       <div className="eyebrow">Welcome back</div>
-      <h1 className="mt-2 text-[28px] font-semibold tracking-tight text-white">Sign in to the console</h1>
-      <p className="mt-2 text-sm leading-relaxed text-slate-400">
+      <h1 className="mt-2.5 text-[28px] font-semibold leading-tight tracking-[-0.03em] text-ink-950">
+        Sign in to the console
+      </h1>
+      <p className="mt-2.5 text-[13.5px] leading-relaxed text-ink-500">
         Inspect escalation paths, circular inheritance, blast radius and snapshot drift for your workspaces.
       </p>
 
@@ -73,14 +74,13 @@ export function LoginPage() {
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
         <div>
-          <label htmlFor="login-email" className="mb-1.5 block text-[12.5px] font-medium text-slate-300">
+          <label htmlFor="login-email" className="mb-1.5 block text-[12.5px] font-medium text-ink-800">
             Email
           </label>
           <TextInput
             id="login-email"
             type="email"
             autoComplete="email"
-            icon={Mail}
             placeholder="you@company.com"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
@@ -89,7 +89,7 @@ export function LoginPage() {
         </div>
         <div>
           <div className="mb-1.5 flex items-center justify-between">
-            <label htmlFor="login-password" className="block text-[12.5px] font-medium text-slate-300">
+            <label htmlFor="login-password" className="block text-[12.5px] font-medium text-ink-800">
               Password
             </label>
           </div>
@@ -98,20 +98,19 @@ export function LoginPage() {
               id="login-password"
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
-              icon={Lock}
               placeholder="••••••••"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="pr-11"
+              className="pr-16"
               required
             />
             <button
               type="button"
               onClick={() => setShowPassword((visible) => !visible)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-500 transition hover:text-slate-200"
+              className="absolute right-2 top-1/2 h-7 -translate-y-1/2 rounded px-2 font-mono text-[9.5px] uppercase tracking-[0.08em] text-ink-500 transition-colors hover:bg-mist hover:text-ink-950"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              {showPassword ? 'Hide' : 'Show'}
             </button>
           </div>
         </div>
@@ -122,28 +121,30 @@ export function LoginPage() {
       </form>
 
       <div className="my-5 flex items-center gap-3">
-        <span className="h-px flex-1 bg-white/[0.07]" />
-        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-600">or</span>
-        <span className="h-px flex-1 bg-white/[0.07]" />
+        <span className="h-px flex-1 bg-line" />
+        <span className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink-400">or</span>
+        <span className="h-px flex-1 bg-line" />
       </div>
 
       <Button
         variant="secondary"
         size="lg"
-        icon={Sparkles}
         loading={demoLoading}
         onClick={handleDemo}
         className="w-full"
       >
         {demoLoading ? 'Building demo workspace…' : 'Launch an instant demo workspace'}
       </Button>
-      <p className="mt-2 text-center text-[11.5px] text-slate-500">
+      <p className="mt-2 text-center text-[11.5px] leading-relaxed text-ink-400">
         No signup needed — creates a private workspace with the 60-node enterprise dataset.
       </p>
 
-      <p className="mt-7 text-center text-[13px] text-slate-400">
+      <p className="mt-7 text-center text-[13px] text-ink-500">
         New to RBAC Graph Auditor?{' '}
-        <Link to="/register" className="font-medium text-accent-300 underline-offset-4 transition hover:text-accent-200 hover:underline">
+        <Link
+          to="/register"
+          className="font-medium text-ink-950 underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-ink-950"
+        >
           Create an account
         </Link>
       </p>

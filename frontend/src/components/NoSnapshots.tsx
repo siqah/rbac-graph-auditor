@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Database, Sparkles, Upload } from 'lucide-react';
 import { api } from '../lib/api';
 import { useShell } from '../lib/shell';
 import { errorMessage } from '../lib/utils';
@@ -28,29 +27,29 @@ export function NoSnapshots({
   });
 
   return (
-    <div className="panel relative overflow-hidden">
-      <div className="dot-grid pointer-events-none absolute inset-0 opacity-50" aria-hidden="true" />
-      <div className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-accent-400/10 blur-3xl" aria-hidden="true" />
-      <div className="relative mx-auto max-w-2xl px-6 py-12 text-center sm:px-10 sm:py-16">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-accent-400/25 bg-accent-400/10 text-accent-300 shadow-glow">
-          <Database className="h-6 w-6" aria-hidden="true" />
-        </div>
-        <div className="eyebrow mt-5">Workspace · {workspace.name}</div>
-        <h2 className="mt-2 text-xl font-semibold tracking-tight text-white sm:text-2xl">{title}</h2>
-        <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-slate-400">{description}</p>
+    <div className="panel overflow-hidden">
+      <div className="border-b border-line bg-canvas/60 px-6 py-3 sm:px-10">
+        <div className="eyebrow">Workspace · {workspace.name}</div>
+      </div>
+      <div className="mx-auto max-w-2xl px-6 py-12 text-center sm:px-10 sm:py-16">
+        <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.025em] text-ink-950 sm:text-[26px]">
+          {title}
+        </h2>
+        <p className="mx-auto mt-3 max-w-xl text-[13.5px] leading-relaxed text-ink-500">{description}</p>
 
         <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Button
             size="lg"
-            icon={Sparkles}
             loading={demoMutation.isPending}
             onClick={() => demoMutation.mutate()}
             className="w-full sm:w-auto"
           >
             {demoMutation.isPending ? 'Seeding demo workspace…' : 'Load 60-node enterprise demo'}
           </Button>
-          <Link to="/app/snapshots#upload" className={buttonClass('secondary', 'lg', 'w-full sm:w-auto')}>
-            <Upload className="h-[18px] w-[18px]" aria-hidden="true" />
+          <Link
+            to="/app/snapshots#upload"
+            className={buttonClass('secondary', 'lg', 'w-full sm:w-auto')}
+          >
             Upload JSON or CSV
           </Link>
         </div>
@@ -60,19 +59,19 @@ export function NoSnapshots({
             {errorMessage(demoMutation.error)}
           </Notice>
         ) : null}
-
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[11.5px] text-slate-500">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-1 w-1 rounded-full bg-slate-600" /> 60 nodes · 68 edges
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-1 w-1 rounded-full bg-slate-600" /> Baseline + post-change snapshots
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-1 w-1 rounded-full bg-slate-600" /> Creates findings in under a second
-          </span>
-        </div>
       </div>
+      <dl className="grid grid-cols-1 divide-y divide-line border-t border-line text-left sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        {[
+          ['Dataset', '60 nodes · 68 edges'],
+          ['Snapshots', 'Baseline + post-change'],
+          ['Analysis', 'Findings in under a second'],
+        ].map(([label, value]) => (
+          <div key={label} className="px-6 py-4 sm:px-8">
+            <dt className="font-mono text-[9px] uppercase tracking-[0.16em] text-ink-400">{label}</dt>
+            <dd className="mt-1 font-mono text-[11.5px] text-ink-800">{value}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

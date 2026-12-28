@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { Building2, Eye, EyeOff, Lock, Mail, Sparkles, UserRound } from 'lucide-react';
 import { AuthLayout } from '../components/AuthLayout';
 import { Button, Notice, TextInput } from '../components/ui';
 import { useAuth } from '../lib/auth';
@@ -72,8 +71,10 @@ export function RegisterPage() {
   return (
     <AuthLayout>
       <div className="eyebrow">Create your workspace</div>
-      <h1 className="mt-2 text-[28px] font-semibold tracking-tight text-white">Start auditing access graphs</h1>
-      <p className="mt-2 text-sm leading-relaxed text-slate-400">
+      <h1 className="mt-2.5 text-[28px] font-semibold leading-tight tracking-[-0.03em] text-ink-950">
+        Start auditing access graphs
+      </h1>
+      <p className="mt-2.5 text-[13.5px] leading-relaxed text-ink-500">
         Your workspace is private to your account. Upload JSON or CSV IAM exports, or seed the enterprise demo in one
         click once you’re in.
       </p>
@@ -87,14 +88,13 @@ export function RegisterPage() {
       <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="register-name" className="mb-1.5 block text-[12.5px] font-medium text-slate-300">
-              Display name <span className="font-normal text-slate-500">(optional)</span>
+            <label htmlFor="register-name" className="mb-1.5 block text-[12.5px] font-medium text-ink-800">
+              Display name <span className="font-normal text-ink-400">(optional)</span>
             </label>
             <TextInput
               id="register-name"
               type="text"
               autoComplete="name"
-              icon={UserRound}
               placeholder="Alex Rivera"
               maxLength={120}
               value={displayName}
@@ -102,14 +102,13 @@ export function RegisterPage() {
             />
           </div>
           <div>
-            <label htmlFor="register-workspace" className="mb-1.5 block text-[12.5px] font-medium text-slate-300">
+            <label htmlFor="register-workspace" className="mb-1.5 block text-[12.5px] font-medium text-ink-800">
               Workspace name
             </label>
             <TextInput
               id="register-workspace"
               type="text"
               autoComplete="organization"
-              icon={Building2}
               placeholder="Acme Cloud IAM"
               maxLength={120}
               value={workspaceName}
@@ -119,14 +118,13 @@ export function RegisterPage() {
           </div>
         </div>
         <div>
-          <label htmlFor="register-email" className="mb-1.5 block text-[12.5px] font-medium text-slate-300">
+          <label htmlFor="register-email" className="mb-1.5 block text-[12.5px] font-medium text-ink-800">
             Work email
           </label>
           <TextInput
             id="register-email"
             type="email"
             autoComplete="email"
-            icon={Mail}
             placeholder="you@company.com"
             maxLength={254}
             value={email}
@@ -135,7 +133,7 @@ export function RegisterPage() {
           />
         </div>
         <div>
-          <label htmlFor="register-password" className="mb-1.5 block text-[12.5px] font-medium text-slate-300">
+          <label htmlFor="register-password" className="mb-1.5 block text-[12.5px] font-medium text-ink-800">
             Password
           </label>
           <div className="relative">
@@ -143,24 +141,23 @@ export function RegisterPage() {
               id="register-password"
               type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
-              icon={Lock}
               placeholder="At least 8 characters"
               maxLength={100}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="pr-11"
+              className="pr-16"
               required
             />
             <button
               type="button"
               onClick={() => setShowPassword((visible) => !visible)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-500 transition hover:text-slate-200"
+              className="absolute right-2 top-1/2 h-7 -translate-y-1/2 rounded px-2 font-mono text-[9.5px] uppercase tracking-[0.08em] text-ink-500 transition-colors hover:bg-mist hover:text-ink-950"
               aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
-              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              {showPassword ? 'Hide' : 'Show'}
             </button>
           </div>
-          <p className="mt-1.5 text-[11.5px] text-slate-500">Use 8–100 characters. Stored as a BCrypt hash.</p>
+          <p className="mt-1.5 text-[11.5px] text-ink-400">Use 8–100 characters. Stored as a BCrypt hash.</p>
         </div>
 
         <Button type="submit" size="lg" loading={submitting} className="w-full">
@@ -169,15 +166,14 @@ export function RegisterPage() {
       </form>
 
       <div className="my-5 flex items-center gap-3">
-        <span className="h-px flex-1 bg-white/[0.07]" />
-        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-slate-600">or</span>
-        <span className="h-px flex-1 bg-white/[0.07]" />
+        <span className="h-px flex-1 bg-line" />
+        <span className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink-400">or</span>
+        <span className="h-px flex-1 bg-line" />
       </div>
 
       <Button
         variant="secondary"
         size="lg"
-        icon={Sparkles}
         loading={demoLoading}
         onClick={handleDemo}
         className="w-full"
@@ -185,9 +181,12 @@ export function RegisterPage() {
         {demoLoading ? 'Building demo workspace…' : 'Skip signup — launch the demo'}
       </Button>
 
-      <p className="mt-7 text-center text-[13px] text-slate-400">
+      <p className="mt-7 text-center text-[13px] text-ink-500">
         Already have an account?{' '}
-        <Link to="/login" className="font-medium text-accent-300 underline-offset-4 transition hover:text-accent-200 hover:underline">
+        <Link
+          to="/login"
+          className="font-medium text-ink-950 underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-ink-950"
+        >
           Sign in
         </Link>
       </p>

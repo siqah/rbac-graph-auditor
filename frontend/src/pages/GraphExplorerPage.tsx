@@ -15,17 +15,6 @@ import {
   type NodeMouseHandler,
 } from '@xyflow/react';
 import {
-  Crosshair,
-  FlaskConical,
-  Info,
-  Maximize2,
-  Network,
-  RotateCcw,
-  ShieldAlert,
-  X,
-  type LucideIcon,
-} from 'lucide-react';
-import {
   AccessEdge,
   type AccessEdgeRoute,
   type AccessFlowEdge,
@@ -85,6 +74,11 @@ interface HighlightInfo {
 const NODE_TYPES = { access: AccessNode };
 const EDGE_TYPES = { access: AccessEdge };
 const PRO_OPTIONS = { hideAttribution: true };
+
+// The single semantic accent is reserved for active selections; severity and proof paths stay in ink.
+const ACTIVE_ACCENT = '#B23A14';
+const EDGE_NORMAL = '#9A9486';
+const EDGE_DIMMED = '#CFCABE';
 
 /* -------------------------------------------------------------------------- */
 /* Page entry: snapshot guards + React Flow provider                          */
@@ -460,7 +454,7 @@ function GraphExplorer({
         mode: 'node',
         nodes: nodeIds,
         edges: edgeIds,
-        color: '#22d3ee',
+        color: ACTIVE_ACCENT,
         selectedNodeId: nodeId,
         chipTitle: `Focused node · ${selectedNode.label}`,
         chipSub: `${NODE_TYPE_META[selectedNode.nodeType].label} · ${pluralize(edgeIds.size, 'incident edge')}`,
@@ -474,7 +468,7 @@ function GraphExplorer({
         mode: 'edge',
         nodes: new Set([selectedEdge.source, selectedEdge.target]),
         edges: new Set([selectedEdge.id]),
-        color: '#22d3ee',
+        color: ACTIVE_ACCENT,
         selectedNodeId: null,
         chipTitle: `Focused edge · ${edgeTypeLabel(selectedEdge.edgeType)}`,
         chipSub: `${source?.label ?? selectedEdge.source} → ${target?.label ?? selectedEdge.target}`,
@@ -485,7 +479,7 @@ function GraphExplorer({
       mode: 'none',
       nodes: new Set<string>(),
       edges: new Set<number>(),
-      color: '#22d3ee',
+      color: ACTIVE_ACCENT,
       selectedNodeId: null,
       chipTitle: null,
       chipSub: null,
@@ -502,7 +496,7 @@ function GraphExplorer({
       if (highlight.mode !== 'none') {
         if (highlight.selectedNodeId === node.externalId) {
           variant = 'selected';
-          accent = '#22d3ee';
+          accent = ACTIVE_ACCENT;
         } else if (highlight.nodes.has(node.externalId)) {
           variant = 'highlight';
           accent = highlight.mode === 'node' ? baseAccent : highlight.color;
@@ -540,8 +534,8 @@ function GraphExplorer({
       const parallelCount = pairCounts.get(pairKey) ?? 1;
       const isHighlighted = highlight.edges.has(edge.id);
       const isDimmed = highlight.mode !== 'none' && !isHighlighted;
-      const color = isHighlighted ? highlight.color : '#3f5271';
-      const markerColor = isDimmed ? '#1b2638' : color;
+      const color = isHighlighted ? highlight.color : EDGE_NORMAL;
+      const markerColor = isDimmed ? EDGE_DIMMED : color;
       // Semantic columns decide which hidden handles an edge connects: forward edges enter from
       // the left, backward edges (e.g. policy → role) cross the gap right-to-left, and edges inside
       // one column bow out from the right side.
@@ -689,34 +683,31 @@ function GraphExplorer({
   const detailDot = selectedFinding
     ? SEVERITY_META[selectedFinding.severity].color
     : selectedNode || selectedEdge
-      ? '#22d3ee'
+      ? ACTIVE_ACCENT
       : null;
 
   const tabs: Array<{
     id: PanelTab;
     label: string;
-    icon: LucideIcon;
     badge?: ReactNode;
     dot?: string | null;
   }> = [
     {
       id: 'findings',
       label: 'Findings',
-      icon: ShieldAlert,
       badge: (
-        <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[9.5px] leading-none text-slate-400">
+        <span className="font-mono text-[10px] leading-none text-ink-400">
           {activeSummary.totalFindings}
         </span>
       ),
     },
-    { id: 'details', label: 'Details', icon: Crosshair, dot: detailDot },
+    { id: 'details', label: 'Details', dot: detailDot },
     {
       id: 'whatif',
       label: 'What-if',
-      icon: FlaskConical,
       badge:
         removedIds.length > 0 ? (
-          <span className="rounded-full border border-amber-400/25 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[9.5px] leading-none text-amber-200">
+          <span className="rounded-sm border border-accent-600 bg-accent-50 px-1 py-0.5 font-mono text-[9.5px] leading-none text-accent-800">
             {removedIds.length}
           </span>
         ) : undefined,
@@ -730,18 +721,18 @@ function GraphExplorer({
         className="panel relative flex h-[58vh] min-h-[380px] max-h-[640px] min-w-0 shrink-0 flex-col overflow-hidden lg:h-auto lg:max-h-none lg:min-h-0 lg:flex-1"
         aria-label="Access graph"
       >
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-white/[0.06] px-3 py-2.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3 py-2.5">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-accent-400/20 bg-accent-400/10 text-accent-300">
-              <Network className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden shrink-0 rounded-sm border border-line bg-canvas px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-ink-500 sm:inline">
+              Graph
             </span>
             <span
-              className="max-w-[150px] truncate text-[12.5px] font-semibold tracking-tight text-white sm:max-w-[260px]"
+              className="max-w-[150px] truncate font-mono text-[11.5px] font-medium text-ink-950 sm:max-w-[260px]"
               title={snapshot.label}
             >
               {snapshot.label}
             </span>
-            <span className="hidden shrink-0 rounded-full border border-white/[0.07] bg-white/[0.03] px-2 py-0.5 font-mono text-[10px] text-slate-400 md:inline">
+            <span className="hidden shrink-0 font-mono text-[10px] text-ink-400 md:inline">
               {graphNodes.length} nodes · {pluralize(visibleEdges.length, 'edge')}
             </span>
           </div>
@@ -751,45 +742,39 @@ function GraphExplorer({
               onClick={() => setLegendOpen((open) => !open)}
               aria-expanded={legendOpen}
               className={cn(
-                'inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11.5px] font-medium transition',
+                'inline-flex h-8 items-center gap-1.5 rounded-sm border px-2.5 font-mono text-[9.5px] uppercase tracking-[0.08em] transition-colors',
                 legendOpen
-                  ? 'border-accent-400/35 bg-accent-400/10 text-accent-100'
-                  : 'border-white/[0.07] bg-white/[0.02] text-slate-300 hover:border-white/15 hover:bg-white/[0.06] hover:text-white',
+                  ? 'border-ink-950 bg-ink-950 text-paper'
+                  : 'border-line bg-paper text-ink-700 hover:border-line-strong hover:bg-mist hover:text-ink-950',
               )}
             >
-              <Info className="h-3.5 w-3.5" aria-hidden="true" />
               Legend
             </button>
             <button
               type="button"
               onClick={fitCurrent}
               title={highlight.mode !== 'none' ? 'Fit highlighted nodes' : 'Fit graph to view'}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.07] bg-white/[0.02] px-2.5 text-[11.5px] font-medium text-slate-300 transition hover:border-white/15 hover:bg-white/[0.06] hover:text-white"
+              className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-line bg-paper px-2.5 font-mono text-[9.5px] uppercase tracking-[0.08em] text-ink-700 transition-colors hover:border-line-strong hover:bg-mist hover:text-ink-950"
             >
-              <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
               Fit
             </button>
           </div>
         </div>
 
         {simActive ? (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-amber-400/15 bg-amber-500/[0.07] px-3 py-2 text-[11.5px] text-amber-100">
-            <span className="inline-flex items-center gap-1.5 font-medium text-amber-200">
-              {simulationLoading ? (
-                <Spinner className="h-3.5 w-3.5 text-amber-300" />
-              ) : (
-                <FlaskConical className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
-              )}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line border-l-2 border-l-accent-600 bg-accent-50/60 px-3 py-2 text-[11.5px] text-ink-700">
+            <span className="inline-flex items-center gap-1.5 font-medium text-ink-950">
+              {simulationLoading ? <Spinner className="h-3 w-3 text-ink-700" /> : null}
               What-if active
             </span>
-            <span className="text-amber-100/70">{pluralize(removedIds.length, 'edge')} removed</span>
+            <span className="text-ink-600">{pluralize(removedIds.length, 'edge')} removed</span>
             {simulationError ? (
               <>
-                <span className="text-rose-200">{simulationError}</span>
+                <span className="text-accent-800">{simulationError}</span>
                 <button
                   type="button"
                   onClick={() => void simQuery.refetch()}
-                  className="rounded-md border border-rose-400/25 bg-rose-500/10 px-2 py-0.5 text-[10.5px] font-medium text-rose-100 hover:bg-rose-500/20"
+                  className="rounded-sm border border-line-strong bg-paper px-2 py-0.5 text-[10.5px] font-medium text-ink-900 transition-colors hover:bg-mist"
                 >
                   Retry
                 </button>
@@ -798,36 +783,36 @@ function GraphExplorer({
               <>
                 <span className="font-mono text-[11px]">
                   findings {simulation.baseline.totalFindings} →{' '}
-                  <span className="font-semibold text-white">{simulation.simulated.totalFindings}</span>
+                  <span className="font-semibold text-ink-950">{simulation.simulated.totalFindings}</span>
                 </span>
-                <span className="text-emerald-300">
+                <span className="font-mono text-[10.5px] text-ink-700">
                   −{simulation.resolvedFindings.length} resolved
                 </span>
                 <span
-                  className={
+                  className={cn(
+                    'font-mono text-[10.5px]',
                     simulation.introducedFindings.length > 0
-                      ? 'text-rose-300'
-                      : 'text-amber-100/60'
-                  }
+                      ? 'font-medium text-accent-800'
+                      : 'text-ink-500',
+                  )}
                 >
                   +{simulation.introducedFindings.length} introduced
                 </span>
               </>
             ) : simulationLoading ? (
-              <span className="text-amber-100/70">Re-running analyzer…</span>
+              <span className="text-ink-500">Re-running analyzer…</span>
             ) : null}
             <button
               type="button"
               onClick={resetSimulation}
-              className="ml-auto inline-flex items-center gap-1 rounded-md border border-amber-400/25 bg-amber-500/10 px-2 py-1 text-[11px] font-medium text-amber-100 transition hover:bg-amber-500/20"
+              className="ml-auto inline-flex items-center gap-1 rounded-sm border border-line-strong bg-paper px-2 py-1 font-mono text-[9.5px] uppercase tracking-[0.08em] font-medium text-ink-900 transition-colors hover:bg-mist"
             >
-              <RotateCcw className="h-3 w-3" aria-hidden="true" />
               Reset
             </button>
           </div>
         ) : null}
 
-        <div className="relative min-h-0 flex-1 overflow-hidden bg-ink-950/40">
+        <div className="relative min-h-0 flex-1 overflow-hidden bg-canvas">
           <ReactFlow<AccessFlowNode, AccessFlowEdge>
             nodes={flowNodes}
             edges={flowEdges}
@@ -851,8 +836,8 @@ function GraphExplorer({
               id="access-dots"
               variant={BackgroundVariant.Dots}
               gap={22}
-              size={1.3}
-              color="rgba(148,163,184,0.22)"
+              size={1.1}
+              color="rgba(23,21,15,0.14)"
             />
             <Controls showInteractive={false} position="bottom-left" />
             <MiniMap
@@ -860,12 +845,12 @@ function GraphExplorer({
               pannable
               zoomable
               className="!hidden sm:!block"
-              nodeColor={(node) => (node.data as { accent?: string }).accent ?? '#475569'}
-              nodeStrokeColor="rgba(5,8,15,0.9)"
+              nodeColor={(node) => (node.data as { accent?: string }).accent ?? '#777164'}
+              nodeStrokeColor="#FAF9F6"
               nodeStrokeWidth={3}
-              nodeBorderRadius={4}
-              maskColor="rgba(5,8,15,0.55)"
-              bgColor="rgba(8,13,24,0.92)"
+              nodeBorderRadius={2}
+              maskColor="rgba(242,240,234,0.72)"
+              bgColor="#FAF9F6"
             />
           </ReactFlow>
 
@@ -873,38 +858,34 @@ function GraphExplorer({
           <div className="pointer-events-none absolute left-3 top-3 z-10 flex max-w-[calc(100%-1.5rem)] items-start gap-2">
             {highlight.mode !== 'none' && highlight.chipTitle ? (
               <div
-                className="pointer-events-auto flex min-w-0 items-center gap-2.5 rounded-xl border bg-ink-950/90 py-1.5 pl-2.5 pr-1.5 shadow-[0_14px_34px_-18px_rgba(0,0,0,0.95)] backdrop-blur-md"
-                style={{ borderColor: `${highlight.color}4d` }}
+                className="pointer-events-auto flex min-w-0 items-center gap-2.5 rounded border border-line bg-raised py-1.5 pl-2.5 pr-1.5"
+                style={{ borderLeftWidth: 2, borderLeftColor: highlight.color }}
               >
                 <span
-                  className="h-2 w-2 shrink-0 rounded-full"
-                  style={{
-                    backgroundColor: highlight.color,
-                    boxShadow: `0 0 8px ${highlight.color}`,
-                  }}
+                  className="h-2 w-2 shrink-0 rounded-[1px]"
+                  style={{ backgroundColor: highlight.color }}
                   aria-hidden="true"
                 />
                 <div className="min-w-0">
-                  <div className="truncate text-[11.5px] font-medium leading-tight text-slate-100">
+                  <div className="truncate text-[11.5px] font-medium leading-tight text-ink-950">
                     {highlight.chipTitle}
                   </div>
-                  <div className="mt-0.5 truncate font-mono text-[10px] leading-tight text-slate-500">
+                  <div className="mt-0.5 truncate font-mono text-[10px] leading-tight text-ink-400">
                     {highlight.chipSub}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={clearSelection}
-                  className="ml-1 shrink-0 rounded-lg p-1.5 text-slate-500 transition hover:bg-white/[0.07] hover:text-white"
+                  className="ml-1 shrink-0 rounded-sm px-1.5 py-1 font-mono text-[11px] leading-none text-ink-400 transition-colors hover:bg-mist hover:text-ink-950"
                   aria-label="Clear highlight"
                   title="Clear highlight"
                 >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  ×
                 </button>
               </div>
             ) : (
-              <div className="hidden items-center gap-2 rounded-xl border border-white/[0.07] bg-ink-950/80 px-2.5 py-1.5 text-[11px] text-slate-400 backdrop-blur-md md:flex">
-                <Info className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+              <div className="hidden items-center gap-2 rounded border border-line bg-paper/95 px-2.5 py-1.5 text-[11px] text-ink-500 md:flex">
                 Click a finding, node or edge to trace permissions.
               </div>
             )}
@@ -912,44 +893,49 @@ function GraphExplorer({
 
           {/* Legend */}
           {legendOpen ? (
-            <div className="absolute left-3 top-14 z-20 w-[238px] rounded-2xl border border-white/10 bg-ink-950/95 p-3.5 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.95)] backdrop-blur-md">
+            <div className="absolute left-3 top-14 z-20 w-[250px] rounded border border-line bg-raised p-3.5">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-slate-400">
+                <span className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-ink-500">
                   Node types
                 </span>
                 <button
                   type="button"
                   onClick={() => setLegendOpen(false)}
-                  className="rounded p-0.5 text-slate-500 transition hover:text-slate-200"
+                  className="rounded-sm px-1.5 py-0.5 font-mono text-[11px] leading-none text-ink-400 transition-colors hover:bg-mist hover:text-ink-800"
                   aria-label="Close legend"
                 >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  ×
                 </button>
               </div>
               <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5">
                 {NODE_TYPE_ORDER.map((type) => {
                   const meta = NODE_TYPE_META[type];
-                  const Icon = meta.icon;
                   return (
                     <span
                       key={type}
-                      className="flex items-center gap-1.5 text-[11px] text-slate-300"
+                      className="flex items-center gap-1.5 text-[11px] text-ink-700"
                     >
-                      <Icon className="h-3.5 w-3.5" style={{ color: meta.color }} aria-hidden="true" />
+                      <span
+                        className="inline-flex h-4 w-6 shrink-0 items-center justify-center rounded-[2px] border border-line bg-canvas font-mono text-[7.5px] font-semibold tracking-[0.04em]"
+                        style={{ color: meta.color }}
+                        aria-hidden="true"
+                      >
+                        {meta.code}
+                      </span>
                       {meta.label}
                     </span>
                   );
                 })}
               </div>
-              <div className="my-2.5 h-px bg-white/[0.06]" />
-              <div className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-slate-400">
+              <div className="my-2.5 h-px bg-line" />
+              <div className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-ink-500">
                 Sensitivity
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-slate-300">
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-ink-700">
                 {(['CRITICAL', 'HIGH', 'MEDIUM'] as const).map((sensitivity) => (
                   <span key={sensitivity} className="inline-flex items-center gap-1.5">
                     <span
-                      className="h-2 w-2 rounded-full"
+                      className="h-2 w-2 rounded-[1px]"
                       style={{ backgroundColor: SENSITIVITY_META[sensitivity].color }}
                       aria-hidden="true"
                     />
@@ -957,23 +943,23 @@ function GraphExplorer({
                   </span>
                 ))}
               </div>
-              <p className="mt-2 text-[10.5px] leading-relaxed text-slate-500">
-                Sensitive roles and resources carry a dot. Hover any edge to read its type; highlighted
+              <p className="mt-2 text-[10.5px] leading-relaxed text-ink-400">
+                Sensitive roles and resources carry a marker. Hover any edge to read its type; highlighted
                 edges keep their label visible.
               </p>
-              <div className="my-2.5 h-px bg-white/[0.06]" />
-              <div className="space-y-1 text-[10.5px] text-slate-500">
+              <div className="my-2.5 h-px bg-line" />
+              <div className="space-y-1 text-[10.5px] text-ink-400">
                 <div className="flex items-center justify-between gap-2">
                   <span>Pick a finding</span>
-                  <span className="font-mono text-slate-400">highlights proof</span>
+                  <span className="font-mono text-ink-500">highlights proof</span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span>Click node / edge</span>
-                  <span className="font-mono text-slate-400">inspect details</span>
+                  <span className="font-mono text-ink-500">inspect details</span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span>Click empty canvas</span>
-                  <span className="font-mono text-slate-400">clear focus</span>
+                  <span className="font-mono text-ink-500">clear focus</span>
                 </div>
               </div>
             </div>
@@ -981,9 +967,9 @@ function GraphExplorer({
 
           {graphNodes.length === 0 ? (
             <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
-              <div className="rounded-2xl border border-white/[0.08] bg-ink-950/90 px-5 py-4 text-center backdrop-blur">
-                <div className="text-sm font-medium text-slate-200">This snapshot has no nodes</div>
-                <p className="mt-1 max-w-xs text-xs leading-relaxed text-slate-500">
+              <div className="rounded border border-line bg-raised px-5 py-4 text-center">
+                <div className="text-sm font-medium text-ink-900">This snapshot has no nodes</div>
+                <p className="mt-1 max-w-xs text-xs leading-relaxed text-ink-500">
                   Upload a JSON or CSV policy export with at least one node to explore it here.
                 </p>
               </div>
@@ -998,13 +984,12 @@ function GraphExplorer({
         aria-label="Explorer details"
       >
         <div
-          className="flex items-center gap-0.5 border-b border-white/[0.06] px-2 pt-1.5"
+          className="flex items-center gap-0 border-b border-line px-2 pt-1"
           role="tablist"
           aria-label="Explorer panel"
         >
           {tabs.map((tab) => {
             const active = panelTab === tab.id;
-            const Icon = tab.icon;
             return (
               <button
                 key={tab.id}
@@ -1013,26 +998,22 @@ function GraphExplorer({
                 aria-selected={active}
                 onClick={() => setPanelTab(tab.id)}
                 className={cn(
-                  'relative inline-flex items-center gap-1.5 rounded-t-lg px-2.5 py-2.5 text-[12.5px] font-medium transition sm:px-3',
-                  active ? 'text-white' : 'text-slate-500 hover:text-slate-200',
+                  'relative inline-flex items-center gap-1.5 px-2.5 py-2.5 text-[12.5px] font-medium transition-colors sm:px-3',
+                  active ? 'text-ink-950' : 'text-ink-400 hover:text-ink-800',
                 )}
               >
-                <Icon
-                  className={cn('h-3.5 w-3.5', active ? 'text-accent-300' : 'text-slate-500')}
-                  aria-hidden="true"
-                />
                 {tab.label}
                 {tab.badge}
                 {tab.dot ? (
                   <span
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{ backgroundColor: tab.dot, boxShadow: `0 0 6px ${tab.dot}` }}
+                    className="h-1.5 w-1.5 rounded-[1px]"
+                    style={{ backgroundColor: tab.dot }}
                     aria-hidden="true"
                   />
                 ) : null}
                 {active ? (
                   <span
-                    className="absolute inset-x-2.5 bottom-0 h-[2px] rounded-full bg-accent-400 shadow-[0_0_10px_rgba(34,211,238,0.6)]"
+                    className="absolute inset-x-2 bottom-0 h-[2px] bg-accent-600"
                     aria-hidden="true"
                   />
                 ) : null}

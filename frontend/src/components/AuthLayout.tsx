@@ -1,134 +1,127 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, GitBranch, GitCompareArrows, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Logo } from './Logo';
 
 const PILLARS = [
   {
-    icon: GitBranch,
-    color: '#22d3ee',
-    soft: 'rgba(34,211,238,0.12)',
+    index: '01',
     title: 'Shortest escalation proof',
     copy: 'Breadth-first search from every identity returns the exact chain of edges — not a list of guesses.',
   },
   {
-    icon: RefreshCw,
-    color: '#fbbf24',
-    soft: 'rgba(251,191,36,0.12)',
+    index: '02',
     title: 'Circular inheritance',
     copy: 'Tarjan’s strongly connected components expose roles that assume each other before your evaluator loops.',
   },
   {
-    icon: GitCompareArrows,
-    color: '#a78bfa',
-    soft: 'rgba(167,139,250,0.12)',
+    index: '03',
     title: 'Drift with receipts',
     copy: 'Every new or resolved finding is tied to the added or removed edge on its proof path.',
   },
 ];
 
+const PROOF_CHAIN = ['Tom Becker', 'QA', 'Release Deployer', 'Break-Glass'];
+
 export function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="relative flex min-h-screen">
-      <div className="relative flex w-full flex-col lg:w-[50%] xl:w-[47%]">
+    <div className="flex min-h-screen bg-paper">
+      <div className="flex w-full flex-col lg:w-[48%] xl:w-[46%]">
         <header className="flex items-center justify-between px-5 py-5 sm:px-10">
-          <Link to="/" className="rounded-xl" aria-label="RBAC Graph Auditor home">
+          <Link to="/" aria-label="RBAC Graph Auditor home" className="rounded">
             <Logo />
           </Link>
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-slate-400 transition hover:text-slate-100"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.12em] text-ink-500 transition-colors hover:text-ink-950"
           >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span aria-hidden="true">←</span>
             Back to site
           </Link>
         </header>
-        <div className="flex flex-1 items-center justify-center px-5 pb-12 pt-2 sm:px-10">
-          <div className="w-full max-w-[430px] animate-fade-up">{children}</div>
-        </div>
-        <footer className="px-6 pb-6 text-center text-[11px] text-slate-600 sm:px-10">
+        <main className="flex flex-1 items-center justify-center px-5 pb-12 pt-2 sm:px-10">
+          <div className="w-full max-w-[430px]">{children}</div>
+        </main>
+        <footer className="px-6 pb-6 text-center font-mono text-[9.5px] uppercase tracking-[0.1em] text-ink-400 sm:px-10">
           Deterministic RBAC graph analysis · Java 21 · Spring Boot · PostgreSQL · React
         </footer>
       </div>
 
-      <aside className="relative hidden overflow-hidden border-l border-white/[0.06] bg-ink-900/50 lg:flex lg:w-[50%] lg:flex-col lg:justify-center xl:w-[53%]">
-        <div className="line-grid pointer-events-none absolute inset-0 opacity-70" aria-hidden="true" />
-        <div
-          className="pointer-events-none absolute -right-32 top-1/4 h-[420px] w-[420px] rounded-full bg-accent-400/[0.09] blur-3xl"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute -left-20 bottom-10 h-[300px] w-[300px] rounded-full bg-violet-500/[0.09] blur-3xl"
-          aria-hidden="true"
-        />
+      <aside className="relative hidden overflow-hidden border-l border-ink-950 bg-ink-950 text-paper lg:flex lg:w-[52%] lg:flex-col lg:justify-between xl:w-[54%]">
+        <div className="flex items-center justify-between border-b border-white/10 px-10 py-5 font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink-400 xl:px-12">
+          <span>Continuous access control</span>
+          <span>Field ledger / 001</span>
+        </div>
 
-        <div className="relative mx-auto w-full max-w-[500px] px-10 py-12 xl:px-12">
-          <div className="eyebrow flex items-center gap-2">
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            Continuous access control
-          </div>
-          <h2 className="mt-4 text-[30px] font-semibold leading-[1.15] tracking-tight text-white xl:text-[34px]">
+        <div className="mx-auto w-full max-w-[520px] px-10 py-12 xl:px-12">
+          <h2 className="font-serif text-[38px] font-normal leading-[1.02] tracking-[-0.025em] text-paper xl:text-[46px]">
             Access graphs fail quietly.
             <br />
-            <span className="text-gradient">The proof shouldn’t.</span>
+            <span className="italic text-ink-100">The proof shouldn’t.</span>
           </h2>
-          <p className="mt-4 text-sm leading-relaxed text-slate-400">
+          <p className="mt-5 max-w-md text-[14px] leading-relaxed text-ink-300">
             RBAC Graph Auditor turns raw IAM exports into reproducible proofs of who can reach what — and what
             changes when a single edge moves.
           </p>
 
-          <div className="mt-9 space-y-4">
-            {PILLARS.map((pillar) => {
-              const Icon = pillar.icon;
-              return (
-                <div key={pillar.title} className="flex items-start gap-3.5">
-                  <span
-                    className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/[0.06]"
-                    style={{ backgroundColor: pillar.soft, color: pillar.color }}
-                  >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <div className="text-[13.5px] font-medium text-slate-100">{pillar.title}</div>
-                    <div className="mt-0.5 text-[12.5px] leading-relaxed text-slate-400">{pillar.copy}</div>
-                  </div>
+          <div className="mt-10 border-t border-white/10">
+            {PILLARS.map((pillar) => (
+              <div key={pillar.title} className="grid grid-cols-[36px_minmax(0,1fr)] gap-3 border-b border-white/10 py-4">
+                <span className="font-mono text-[10px] leading-5 text-ink-400">{pillar.index}</span>
+                <div>
+                  <div className="text-[13.5px] font-medium text-paper">{pillar.title}</div>
+                  <div className="mt-1 text-[12.5px] leading-relaxed text-ink-300">{pillar.copy}</div>
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
 
-          <div className="mt-10 rounded-2xl border border-white/[0.07] bg-ink-850/80 p-4 shadow-panel backdrop-blur">
+          <div className="mt-8 border border-white/15 bg-white/[0.03] p-4">
             <div className="flex items-center justify-between gap-3">
-              <span className="truncate font-mono text-[10.5px] text-slate-500">
+              <span className="truncate font-mono text-[10px] text-ink-400">
                 prod-2026-12-27 (post-change)
               </span>
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-rose-400/25 bg-rose-500/10 px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-wider text-rose-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
+              <span className="inline-flex shrink-0 items-center rounded-sm bg-paper px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase leading-none tracking-[0.1em] text-ink-950">
                 Critical
               </span>
             </div>
-            <div className="mt-2.5 text-[13.5px] font-medium text-slate-100">
+            <div className="mt-2.5 text-[13.5px] font-medium leading-snug text-paper">
               Privilege escalation: Tom Becker → Release Deployer
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-[10.5px] text-slate-400">
-              <span className="rounded-md border border-white/[0.07] bg-white/[0.03] px-1.5 py-0.5">Tom Becker</span>
-              <span className="text-slate-600">→</span>
-              <span className="rounded-md border border-white/[0.07] bg-white/[0.03] px-1.5 py-0.5">QA</span>
-              <span className="text-slate-600">→</span>
-              <span className="rounded-md border border-white/[0.07] bg-white/[0.03] px-1.5 py-0.5">Release Deployer</span>
-              <span className="text-slate-600">→</span>
-              <span className="rounded-md border border-rose-400/25 bg-rose-500/10 px-1.5 py-0.5 text-rose-200">Break-Glass</span>
+            <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1.5 font-mono text-[10px] text-ink-300">
+              {PROOF_CHAIN.map((step, index) => (
+                <span key={step} className="inline-flex items-center gap-1.5">
+                  {index > 0 ? (
+                    <span className="text-ink-500" aria-hidden="true">
+                      →
+                    </span>
+                  ) : null}
+                  <span
+                    className={
+                      index === PROOF_CHAIN.length - 1
+                        ? 'rounded-sm border border-white/40 px-1.5 py-0.5 text-paper'
+                        : 'rounded-sm border border-white/15 px-1.5 py-0.5'
+                    }
+                  >
+                    {step}
+                  </span>
+                </span>
+              ))}
             </div>
-            <div className="mt-3.5 flex items-center gap-4 border-t border-white/[0.05] pt-3 text-[11px] text-slate-500">
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-white/10 pt-3 font-mono text-[10px] text-ink-400">
               <span>
-                <span className="font-mono text-rose-300">+20</span> new critical paths
+                <span className="font-semibold text-paper">+20</span> new critical paths
               </span>
               <span>
-                <span className="font-mono text-emerald-300">−1</span> cycle resolved
+                <span className="font-semibold text-paper">−1</span> cycle resolved
               </span>
-              <span className="ml-auto font-mono">BFS · 4 hops</span>
+              <span className="ml-auto">BFS · 4 hops</span>
             </div>
           </div>
+        </div>
+
+        <div className="flex items-center justify-between border-t border-white/10 px-10 py-4 font-mono text-[9px] uppercase tracking-[0.16em] text-ink-500 xl:px-12">
+          <span>Evidence-grade graph analysis</span>
+          <span>0 LLM calls</span>
         </div>
       </aside>
     </div>

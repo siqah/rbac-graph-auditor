@@ -1,6 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { Compass } from 'lucide-react';
 import { AppShell } from './components/AppShell';
 import { LogoMark } from './components/Logo';
 import { buttonClass } from './components/ui';
@@ -35,16 +34,17 @@ function ScrollToTop() {
 function NotFoundPage() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-6 text-center">
-      <LogoMark className="h-11 w-11" />
+      <LogoMark className="h-9 w-9" />
       <div className="eyebrow mt-6">Error 404</div>
-      <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">This path leads nowhere.</h1>
-      <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-400">
+      <h1 className="mt-3 font-serif text-[38px] leading-none tracking-[-0.025em] text-ink-950 sm:text-[46px]">
+        This path leads nowhere.
+      </h1>
+      <p className="mt-4 max-w-md text-[13.5px] leading-relaxed text-ink-500">
         Unlike a misconfigured role, this page genuinely does not exist. Head back to the overview or start from the
         landing page.
       </p>
       <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
         <Link to="/app" className={buttonClass('primary', 'md')}>
-          <Compass className="h-4 w-4" aria-hidden="true" />
           Open console
         </Link>
         <Link to="/" className={buttonClass('secondary', 'md')}>

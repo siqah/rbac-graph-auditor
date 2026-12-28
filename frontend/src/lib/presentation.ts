@@ -1,96 +1,105 @@
-import type { LucideIcon } from 'lucide-react';
-import {
-  CircleAlert,
-  Crown,
-  Database,
-  GitBranch,
-  RefreshCw,
-  ScrollText,
-  ShieldCheck,
-  UserRound,
-  UsersRound,
-} from 'lucide-react';
 import type { EdgeType, Finding, FindingType, NodeType, Sensitivity, Severity } from './types';
 
-export const NODE_TYPE_META: Record<NodeType, { label: string; plural: string; color: string; soft: string; icon: LucideIcon }> = {
-  USER: { label: 'Identity', plural: 'Identities', color: '#38bdf8', soft: 'rgba(56,189,248,0.12)', icon: UserRound },
-  GROUP: { label: 'Group', plural: 'Groups', color: '#a78bfa', soft: 'rgba(167,139,250,0.12)', icon: UsersRound },
-  ROLE: { label: 'Role', plural: 'Roles', color: '#fbbf24', soft: 'rgba(251,191,36,0.12)', icon: ShieldCheck },
-  POLICY: { label: 'Policy', plural: 'Policies', color: '#2dd4bf', soft: 'rgba(45,212,191,0.12)', icon: ScrollText },
-  RESOURCE: { label: 'Resource', plural: 'Resources', color: '#94a3b8', soft: 'rgba(148,163,184,0.12)', icon: Database },
+/**
+ * Domain encoding stays inside the ledger palette: node types are separated by a
+ * monotonic ink ramp plus a 3-letter monospace code (never by decorative icon),
+ * and findings are ranked by ink weight + explicit labels.
+ */
+export const NODE_TYPE_META: Record<
+  NodeType,
+  { label: string; plural: string; code: string; color: string; soft: string }
+> = {
+  USER: { label: 'Identity', plural: 'Identities', code: 'USR', color: '#17150F', soft: 'rgba(23,21,15,0.07)' },
+  GROUP: { label: 'Group', plural: 'Groups', code: 'GRP', color: '#3A362C', soft: 'rgba(58,54,44,0.07)' },
+  ROLE: { label: 'Role', plural: 'Roles', code: 'ROL', color: '#5C5648', soft: 'rgba(92,86,72,0.08)' },
+  POLICY: { label: 'Policy', plural: 'Policies', code: 'POL', color: '#837C6C', soft: 'rgba(131,124,108,0.09)' },
+  RESOURCE: { label: 'Resource', plural: 'Resources', code: 'RES', color: '#26231C', soft: 'rgba(38,35,28,0.07)' },
 };
 
 export const NODE_TYPE_ORDER: NodeType[] = ['USER', 'GROUP', 'ROLE', 'POLICY', 'RESOURCE'];
 
-export const SENSITIVITY_META: Record<Sensitivity, { label: string; color: string; badgeClass: string; dotClass: string }> = {
+export const SENSITIVITY_META: Record<
+  Sensitivity,
+  { label: string; short: string; color: string; badgeClass: string; dotClass: string }
+> = {
   CRITICAL: {
     label: 'Critical',
-    color: '#fb7185',
-    badgeClass: 'border-rose-400/30 bg-rose-500/10 text-rose-300',
-    dotClass: 'bg-rose-400',
+    short: 'C',
+    color: '#17150F',
+    badgeClass: 'border-ink-950 bg-ink-950 text-paper',
+    dotClass: 'bg-ink-950',
   },
   HIGH: {
     label: 'High',
-    color: '#fb923c',
-    badgeClass: 'border-orange-400/30 bg-orange-500/10 text-orange-300',
-    dotClass: 'bg-orange-400',
+    short: 'H',
+    color: '#5C5648',
+    badgeClass: 'border-ink-500 text-ink-900',
+    dotClass: 'bg-ink-600',
   },
   MEDIUM: {
     label: 'Medium',
-    color: '#facc15',
-    badgeClass: 'border-amber-400/30 bg-amber-500/10 text-amber-200',
-    dotClass: 'bg-amber-400',
+    short: 'M',
+    color: '#969082',
+    badgeClass: 'border-line-strong text-ink-500',
+    dotClass: 'bg-ink-400',
   },
   LOW: {
     label: 'Low',
-    color: '#94a3b8',
-    badgeClass: 'border-slate-500/30 bg-slate-500/10 text-slate-300',
-    dotClass: 'bg-slate-400',
+    short: 'L',
+    color: '#B8B2A4',
+    badgeClass: 'border-line text-ink-400',
+    dotClass: 'bg-ink-300',
   },
 };
 
-export const SEVERITY_META: Record<Severity, { label: string; color: string; soft: string; badgeClass: string; textClass: string }> = {
+export const SEVERITY_META: Record<
+  Severity,
+  { label: string; color: string; soft: string; badgeClass: string; textClass: string }
+> = {
   CRITICAL: {
     label: 'Critical',
-    color: '#fb7185',
-    soft: 'rgba(251,113,133,0.14)',
-    badgeClass: 'border-rose-400/30 bg-rose-500/10 text-rose-300',
-    textClass: 'text-rose-300',
+    color: '#17150F',
+    soft: 'rgba(23,21,15,0.06)',
+    badgeClass: 'border-ink-950 bg-ink-950 text-paper',
+    textClass: 'text-ink-950',
   },
   HIGH: {
     label: 'High',
-    color: '#fb923c',
-    soft: 'rgba(251,146,60,0.14)',
-    badgeClass: 'border-orange-400/30 bg-orange-500/10 text-orange-300',
-    textClass: 'text-orange-300',
+    color: '#5C5648',
+    soft: 'rgba(92,86,72,0.08)',
+    badgeClass: 'border-ink-500 text-ink-900',
+    textClass: 'text-ink-900',
   },
   MEDIUM: {
     label: 'Medium',
-    color: '#facc15',
-    soft: 'rgba(250,204,21,0.14)',
-    badgeClass: 'border-amber-400/30 bg-amber-500/10 text-amber-200',
-    textClass: 'text-amber-200',
+    color: '#969082',
+    soft: 'rgba(150,144,130,0.12)',
+    badgeClass: 'border-line-strong text-ink-500',
+    textClass: 'text-ink-500',
   },
 };
 
-export const FINDING_TYPE_META: Record<FindingType, { label: string; shortLabel: string; icon: LucideIcon; badgeClass: string }> = {
+export const FINDING_TYPE_META: Record<
+  FindingType,
+  { label: string; shortLabel: string; code: string; badgeClass: string }
+> = {
   ESCALATION_PATH: {
     label: 'Escalation path',
     shortLabel: 'Path',
-    icon: GitBranch,
-    badgeClass: 'border-cyan-400/25 bg-cyan-500/10 text-cyan-200',
+    code: 'ESC',
+    badgeClass: 'border-line-strong text-ink-700',
   },
   CYCLE: {
     label: 'Circular inheritance',
     shortLabel: 'Cycle',
-    icon: RefreshCw,
-    badgeClass: 'border-amber-400/25 bg-amber-500/10 text-amber-200',
+    code: 'CYC',
+    badgeClass: 'border-line-strong text-ink-700',
   },
   SHADOW_ADMIN: {
     label: 'Shadow admin',
     shortLabel: 'Shadow admin',
-    icon: Crown,
-    badgeClass: 'border-violet-400/25 bg-violet-500/10 text-violet-200',
+    code: 'SHD',
+    badgeClass: 'border-line-strong text-ink-700',
   },
 };
 
@@ -113,9 +122,9 @@ export function edgeTripleKey(source: string, target: string, edgeType: EdgeType
   return `${source}\u0000${target}\u0000${edgeType}`;
 }
 
-/** Accent color for graph nodes. Sensitive resources are tinted by their sensitivity. */
+/** Ink tone for graph nodes. Sensitive resources darken to signal audited sinks. */
 export function nodeAccent(node: { nodeType: NodeType; sensitivity: Sensitivity }): string {
-  if (node.nodeType === 'RESOURCE' && node.sensitivity !== 'LOW') {
+  if (node.nodeType === 'RESOURCE' && (node.sensitivity === 'CRITICAL' || node.sensitivity === 'HIGH')) {
     return SENSITIVITY_META[node.sensitivity].color;
   }
   return NODE_TYPE_META[node.nodeType].color;
@@ -133,5 +142,3 @@ export function countNodeTypes(nodes: Array<{ nodeType: NodeType }>): Record<Nod
 
 export const SEVERITY_ORDER: Severity[] = ['CRITICAL', 'HIGH', 'MEDIUM'];
 export const FINDING_TYPE_ORDER: FindingType[] = ['ESCALATION_PATH', 'CYCLE', 'SHADOW_ADMIN'];
-
-export { CircleAlert };

@@ -1,22 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import {
-  ArrowRight,
-  ArrowUpRight,
-  ChevronDown,
-  ChevronRight,
-  ChevronUp,
-  Crown,
-  Database,
-  FlaskConical,
-  GitBranch,
-  GitCompareArrows,
-  Network,
-  RefreshCw,
-  ShieldAlert,
-  type LucideIcon,
-} from 'lucide-react';
 import { FindingListItem } from '../components/FindingListItem';
 import { NoSnapshots } from '../components/NoSnapshots';
 import { SeverityDonut, SeverityLegendRow } from '../components/SeverityDonut';
@@ -50,11 +34,16 @@ import {
 const BLAST_PREVIEW_COUNT = 8;
 const PRIORITY_PREVIEW_COUNT = 6;
 
-function StatCard({
+const SENSITIVITY_BAR_COLOR: Record<Sensitivity, string> = {
+  CRITICAL: '#17150F',
+  HIGH: '#5C5648',
+  MEDIUM: '#969082',
+  LOW: '#D5D0C3',
+};
+
+function StatCell({
   label,
   value,
-  icon: Icon,
-  accent,
   sub,
   linkTo,
   linkLabel,
@@ -62,45 +51,28 @@ function StatCard({
 }: {
   label: string;
   value: number | string;
-  icon: LucideIcon;
-  accent: string;
   sub: ReactNode;
   linkTo?: string;
   linkLabel?: string;
   footer?: ReactNode;
 }) {
   return (
-    <div className="panel panel-hover relative overflow-hidden p-5">
-      <div
-        className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full blur-2xl"
-        style={{ backgroundColor: `${accent}1f` }}
-        aria-hidden="true"
-      />
-      <div className="relative flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400">
-            {label}
-          </div>
-          <div className="mt-2.5 text-[38px] font-semibold leading-none tracking-tight text-white">
-            {value}
-          </div>
-        </div>
-        <span
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.06]"
-          style={{ backgroundColor: `${accent}1a`, color: accent }}
-        >
-          <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-        </span>
+    <div className="flex min-w-0 flex-col bg-paper p-5">
+      <div className="font-mono text-[9.5px] font-medium uppercase tracking-[0.14em] text-ink-400">
+        {label}
       </div>
-      <div className="relative mt-3 text-[12.5px] leading-relaxed text-slate-400">{sub}</div>
+      <div className="mt-2.5 text-[38px] font-semibold leading-none tracking-[-0.03em] text-ink-950">
+        {value}
+      </div>
+      <div className="mt-3 text-[12.5px] leading-relaxed text-ink-600">{sub}</div>
       {footer}
       {linkTo && linkLabel ? (
         <Link
           to={linkTo}
-          className="relative mt-3.5 inline-flex items-center gap-1 text-[12px] font-medium text-slate-300 transition hover:text-accent-200"
+          className="mt-3.5 inline-flex items-center gap-1 self-start text-[12px] font-medium text-ink-800 underline decoration-line-strong underline-offset-4 transition-colors hover:text-accent-700 hover:decoration-accent-600"
         >
           {linkLabel}
-          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+          <span aria-hidden="true">→</span>
         </Link>
       ) : null}
     </div>
@@ -117,33 +89,33 @@ function BlastRow({
   onClick: () => void;
 }) {
   const segments: Array<{ key: Sensitivity; count: number; color: string }> = [
-    { key: 'CRITICAL', count: entry.criticalResources, color: SEVERITY_META.CRITICAL.color },
-    { key: 'HIGH', count: entry.highResources, color: SEVERITY_META.HIGH.color },
-    { key: 'MEDIUM', count: entry.mediumResources, color: SEVERITY_META.MEDIUM.color },
-    { key: 'LOW', count: entry.lowResources, color: '#64748b' },
+    { key: 'CRITICAL', count: entry.criticalResources, color: SENSITIVITY_BAR_COLOR.CRITICAL },
+    { key: 'HIGH', count: entry.highResources, color: SENSITIVITY_BAR_COLOR.HIGH },
+    { key: 'MEDIUM', count: entry.mediumResources, color: SENSITIVITY_BAR_COLOR.MEDIUM },
+    { key: 'LOW', count: entry.lowResources, color: SENSITIVITY_BAR_COLOR.LOW },
   ];
   return (
     <button
       type="button"
       onClick={onClick}
-      className="group grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2 py-2 text-left transition hover:bg-white/[0.035] sm:grid-cols-[auto_minmax(140px,1.25fr)_minmax(120px,1fr)_auto] sm:gap-4"
+      className="group grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-1 py-2.5 text-left transition-colors hover:bg-mist/50 sm:grid-cols-[auto_minmax(140px,1.25fr)_minmax(120px,1fr)_auto] sm:gap-4 sm:px-2"
       title={`Inspect ${entry.label} in the graph explorer`}
     >
       <span
         className={cn(
-          'flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border font-mono text-[10.5px]',
+          'flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border font-mono text-[10.5px]',
           entry.rank <= 3
-            ? 'border-rose-400/25 bg-rose-500/10 text-rose-200'
-            : 'border-white/[0.07] bg-white/[0.03] text-slate-500',
+            ? 'border-ink-950 bg-ink-950 text-paper'
+            : 'border-line bg-canvas text-ink-500',
         )}
       >
         {entry.rank}
       </span>
 
       <div className="min-w-0">
-        <div className="truncate text-[13px] font-medium text-slate-100">{entry.label}</div>
-        <div className="truncate font-mono text-[10.5px] text-slate-500">
-          {entry.externalId} · {pluralize(entry.reachableRoles, 'role')} · {entry.reachableNodes} nodes
+        <div className="truncate text-[13px] font-medium text-ink-950">{entry.label}</div>
+        <div className="truncate font-mono text-[10.5px] text-ink-400">
+          {entry.externalId} · {pluralize(entry.reachableRoles, 'role')}
         </div>
       </div>
 
@@ -152,11 +124,10 @@ function BlastRow({
           segment.count > 0 ? (
             <span
               key={segment.key}
-              className="rounded-full transition-all duration-500"
+              className="rounded-[1px] transition-all duration-500"
               style={{
                 width: `${(segment.count / maxReach) * 100}%`,
                 backgroundColor: segment.color,
-                opacity: segment.key === 'LOW' ? 0.55 : 1,
               }}
               title={`${segment.count} ${segment.key.toLowerCase()}`}
             />
@@ -164,25 +135,27 @@ function BlastRow({
         )}
       </div>
 
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex items-center justify-end gap-2.5">
         <span
           className={cn(
-            'inline-flex min-w-[54px] items-center justify-center rounded-full border px-2 py-0.5 font-mono text-[10.5px]',
+            'inline-flex min-w-[54px] items-center justify-center rounded-sm border px-2 py-0.5 font-mono text-[10.5px]',
             entry.criticalResources > 0
-              ? 'border-rose-400/25 bg-rose-500/10 text-rose-200'
-              : 'border-white/[0.07] bg-white/[0.03] text-slate-500',
+              ? 'border-ink-950 bg-ink-950 text-paper'
+              : 'border-line bg-canvas text-ink-400',
           )}
           title="Critical resources reached"
         >
           {entry.criticalResources} crit
         </span>
-        <span className="w-[86px] text-right font-mono text-[11.5px] text-slate-200">
-          {entry.reachableResources} <span className="text-slate-500">resources</span>
+        <span className="w-[86px] text-right font-mono text-[11.5px] text-ink-800">
+          {entry.reachableResources} <span className="text-ink-400">resources</span>
         </span>
-        <ChevronRight
-          className="hidden h-3.5 w-3.5 text-slate-600 transition group-hover:translate-x-0.5 group-hover:text-accent-300 sm:block"
+        <span
+          className="hidden text-[12px] text-ink-400 transition-colors group-hover:text-accent-700 sm:block"
           aria-hidden="true"
-        />
+        >
+          →
+        </span>
       </div>
     </button>
   );
@@ -191,20 +164,20 @@ function BlastRow({
 function OverviewSkeleton() {
   return (
     <div className="space-y-5" aria-hidden="true">
-      <div className="h-16 w-2/3 animate-pulse rounded-2xl bg-white/[0.04]" />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="h-16 w-2/3 animate-pulse rounded-md bg-mist" />
+      <div className="grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map((index) => (
-          <div key={index} className="panel h-[172px] animate-pulse bg-white/[0.02]" />
+          <div key={index} className="h-[172px] animate-pulse bg-paper/80" />
         ))}
       </div>
       <div className="grid gap-5 xl:grid-cols-12">
         <div className="space-y-5 xl:col-span-7">
-          <div className="panel h-[420px] animate-pulse bg-white/[0.02]" />
-          <div className="panel h-[420px] animate-pulse bg-white/[0.02]" />
+          <div className="panel h-[420px] animate-pulse bg-paper/80" />
+          <div className="panel h-[420px] animate-pulse bg-paper/80" />
         </div>
         <div className="space-y-5 xl:col-span-5">
-          <div className="panel h-[330px] animate-pulse bg-white/[0.02]" />
-          <div className="panel h-[240px] animate-pulse bg-white/[0.02]" />
+          <div className="panel h-[330px] animate-pulse bg-paper/80" />
+          <div className="panel h-[240px] animate-pulse bg-paper/80" />
         </div>
       </div>
     </div>
@@ -216,31 +189,30 @@ function PriorityFindings({ analysis }: { analysis: AnalysisResponse }) {
   const findings = analysis.findings.slice(0, PRIORITY_PREVIEW_COUNT);
   return (
     <section className="panel p-5 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
         <div>
-          <h2 className="text-[15px] font-semibold tracking-tight text-white">Priority findings</h2>
-          <p className="mt-1 max-w-lg text-[12.5px] leading-relaxed text-slate-500">
+          <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink-950">Priority findings</h2>
+          <p className="mt-1 max-w-lg text-[12.5px] leading-relaxed text-ink-500">
             Highest-severity proofs first. Select one to light up its exact path in the graph explorer.
           </p>
         </div>
         <Link
           to="/app/findings"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[12px] font-medium text-slate-300 transition hover:border-white/20 hover:text-white"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded border border-line bg-paper px-2.5 py-1.5 text-[12px] font-medium text-ink-800 transition-colors hover:border-line-strong hover:bg-mist hover:text-ink-950"
         >
           View all {analysis.summary.totalFindings}
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          <span aria-hidden="true">→</span>
         </Link>
       </div>
 
       {findings.length === 0 ? (
         <EmptyState
-          icon={ShieldAlert}
           title="No findings in this snapshot"
           description="The analyzer found no escalation paths to sensitive roles or resources, no circular inheritance and no shadow admins. That is a clean bill of health for this graph."
-          className="mt-4 border-0 bg-transparent py-8 shadow-none"
+          className="mt-4 border-0 bg-transparent py-8"
         />
       ) : (
-        <div className="mt-4 grid gap-2">
+        <div className="mt-4 grid gap-1.5">
           {findings.map((finding) => (
             <FindingListItem
               key={finding.id}
@@ -260,38 +232,32 @@ function FindingsBreakdown({ analysis }: { analysis: AnalysisResponse }) {
   const typeCounts = [
     {
       key: 'ESCALATION_PATH',
+      code: 'ESC',
       label: 'Escalation paths',
       value: summary.escalationPaths,
-      icon: GitBranch,
-      color: '#22d3ee',
-      soft: 'rgba(34,211,238,0.12)',
       to: '/app/findings?type=ESCALATION_PATH',
     },
     {
       key: 'CYCLE',
+      code: 'CYC',
       label: 'Circular inheritance',
       value: summary.cycles,
-      icon: RefreshCw,
-      color: '#fbbf24',
-      soft: 'rgba(251,191,36,0.12)',
       to: '/app/findings?type=CYCLE',
     },
     {
       key: 'SHADOW_ADMIN',
+      code: 'SHD',
       label: 'Shadow admins',
       value: summary.shadowAdmins,
-      icon: Crown,
-      color: '#a78bfa',
-      soft: 'rgba(167,139,250,0.12)',
       to: '/app/findings?type=SHADOW_ADMIN',
     },
   ];
   return (
     <section className="panel p-5 sm:p-6">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-3 border-b border-line pb-4">
         <div>
-          <h2 className="text-[15px] font-semibold tracking-tight text-white">Findings by severity</h2>
-          <p className="mt-1 text-[12.5px] text-slate-500">
+          <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink-950">Findings by severity</h2>
+          <p className="mt-1 text-[12.5px] text-ink-400">
             {pluralize(totalFindings, 'finding')} across {pluralize(summary.userCount, 'identity', 'identities')}
           </p>
         </div>
@@ -315,28 +281,22 @@ function FindingsBreakdown({ analysis }: { analysis: AnalysisResponse }) {
           ))}
         </div>
       </div>
-      <div className="mt-5 grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-4">
-        {typeCounts.map((item) => {
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.key}
-              to={item.to}
-              className="group rounded-xl border border-white/[0.055] bg-white/[0.02] px-2.5 py-3 transition hover:border-white/[0.13] hover:bg-white/[0.04]"
-            >
-              <span
-                className="flex h-7 w-7 items-center justify-center rounded-lg"
-                style={{ backgroundColor: item.soft, color: item.color }}
-              >
-                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-              </span>
-              <div className="mt-2.5 font-mono text-[20px] font-medium leading-none text-white">{item.value}</div>
-              <div className="mt-1.5 text-[10.5px] leading-tight text-slate-500 group-hover:text-slate-400">
-                {item.label}
-              </div>
-            </Link>
-          );
-        })}
+      <div className="mt-5 grid grid-cols-3 divide-x divide-line border-t border-line pt-1">
+        {typeCounts.map((item) => (
+          <Link
+            key={item.key}
+            to={item.to}
+            className="group px-3 pt-3 first:pl-0 last:pr-0"
+          >
+            <div className="flex items-baseline justify-between gap-1">
+              <span className="font-mono text-[9px] uppercase tracking-[0.08em] text-ink-400">{item.code}</span>
+              <span className="font-mono text-[20px] font-medium leading-none text-ink-950">{item.value}</span>
+            </div>
+            <div className="mt-1.5 text-[10.5px] leading-tight text-ink-500 underline decoration-transparent underline-offset-2 transition-colors group-hover:text-ink-950 group-hover:decoration-line-strong">
+              {item.label}
+            </div>
+          </Link>
+        ))}
       </div>
     </section>
   );
@@ -356,19 +316,19 @@ function GraphComposition({ analysis }: { analysis: AnalysisResponse }) {
 
   return (
     <section className="panel p-5 sm:p-6">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-3 border-b border-line pb-4">
         <div>
-          <h2 className="text-[15px] font-semibold tracking-tight text-white">Graph composition</h2>
-          <p className="mt-1 text-[12.5px] text-slate-500">
+          <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink-950">Graph composition</h2>
+          <p className="mt-1 text-[12.5px] text-ink-400">
             {pluralize(analysis.summary.totalNodes, 'node')} · {pluralize(analysis.summary.totalEdges, 'edge')}
           </p>
         </div>
         <Link
           to="/app/graph"
-          className="inline-flex shrink-0 items-center gap-1 text-[12px] font-medium text-slate-400 transition hover:text-accent-200"
+          className="inline-flex shrink-0 items-center gap-1 text-[12px] font-medium text-ink-500 underline decoration-transparent underline-offset-2 transition-colors hover:text-accent-700 hover:decoration-accent-600/40"
         >
           Explore
-          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+          <span aria-hidden="true">→</span>
         </Link>
       </div>
 
@@ -379,11 +339,10 @@ function GraphComposition({ analysis }: { analysis: AnalysisResponse }) {
               nodeCounts[type] > 0 ? (
                 <span
                   key={type}
-                  className="rounded-full"
+                  className="rounded-[1px]"
                   style={{
                     width: `${(nodeCounts[type] / Math.max(1, total)) * 100}%`,
                     backgroundColor: NODE_TYPE_META[type].color,
-                    opacity: 0.85,
                   }}
                 />
               ) : null,
@@ -391,24 +350,24 @@ function GraphComposition({ analysis }: { analysis: AnalysisResponse }) {
           </div>
           <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2.5 sm:grid-cols-3">
             {NODE_TYPE_ORDER.map((type) => (
-              <div key={type} className="flex items-center justify-between gap-2 text-[12px]">
-                <span className="inline-flex items-center gap-2 text-slate-400">
+              <div key={type} className="flex items-center justify-between gap-2 border-b border-line/60 pb-1.5 text-[12px]">
+                <span className="inline-flex items-center gap-2 text-ink-500">
                   <span
-                    className="h-2 w-2 rounded-full"
+                    className="h-2 w-2 rounded-[1px]"
                     style={{ backgroundColor: NODE_TYPE_META[type].color }}
                     aria-hidden="true"
                   />
                   {NODE_TYPE_META[type].plural}
                 </span>
-                <span className="font-mono text-[11.5px] text-slate-200">{nodeCounts[type]}</span>
+                <span className="font-mono text-[11.5px] text-ink-900">{nodeCounts[type]}</span>
               </div>
             ))}
           </div>
         </>
       ) : graphQuery.isError ? (
-        <p className="mt-4 text-[12.5px] text-slate-500">Graph composition is unavailable right now.</p>
+        <p className="mt-4 text-[12.5px] text-ink-400">Graph composition is unavailable right now.</p>
       ) : (
-        <div className="mt-4 flex items-center gap-2 text-[12.5px] text-slate-500">
+        <div className="mt-4 flex items-center gap-2 text-[12.5px] text-ink-400">
           <Spinner className="h-3.5 w-3.5" /> Loading node composition…
         </div>
       )}
@@ -418,43 +377,34 @@ function GraphComposition({ analysis }: { analysis: AnalysisResponse }) {
 
 function WhatIfCard({ hasFindings }: { hasFindings: boolean }) {
   return (
-    <section className="panel relative overflow-hidden p-5 sm:p-6">
-      <div
-        className="pointer-events-none absolute -bottom-20 -right-16 h-56 w-56 rounded-full bg-accent-400/[0.08] blur-3xl"
-        aria-hidden="true"
-      />
-      <div className="relative">
-        <div className="eyebrow">What-if simulation</div>
-        <h2 className="mt-2 text-[18px] font-semibold leading-snug tracking-tight text-white">
-          Cut one edge. Watch the blast radius collapse.
-        </h2>
-        <p className="mt-2 text-[13px] leading-relaxed text-slate-400">
-          Select any edge in the graph explorer and remove it in memory. The full analyzer re-runs instantly —
-          resolved paths, introduced findings and per-identity blast-radius deltas, with nothing persisted.
-        </p>
-        <ol className="mt-4 space-y-2">
-          {[
-            'Open the graph explorer and click any edge',
-            'Choose “Remove edge in what-if”',
-            'Review resolved findings and reachability deltas',
-          ].map((step, index) => (
-            <li key={step} className="flex items-center gap-2.5 text-[12.5px] text-slate-300">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-accent-400/25 bg-accent-400/10 font-mono text-[10px] text-accent-200">
-                {index + 1}
-              </span>
-              {step}
-            </li>
-          ))}
-        </ol>
-        <div className="mt-5 flex flex-wrap items-center gap-3">
-          <Link to="/app/graph" className={buttonClass('primary', 'md')}>
-            <FlaskConical className="h-4 w-4" aria-hidden="true" />
-            Open what-if explorer
-          </Link>
-          {hasFindings ? (
-            <span className="text-[11.5px] text-slate-500">Try removing a GRANTS edge into a break-glass policy.</span>
-          ) : null}
-        </div>
+    <section className="panel p-5 sm:p-6">
+      <div className="eyebrow">What-if simulation</div>
+      <h2 className="mt-2 text-[18px] font-semibold leading-snug tracking-[-0.02em] text-ink-950">
+        Cut one edge. Watch the blast radius collapse.
+      </h2>
+      <p className="mt-2 text-[13px] leading-relaxed text-ink-500">
+        Select any edge in the graph explorer and remove it in memory. The full analyzer re-runs instantly —
+        resolved paths, introduced findings and per-identity blast-radius deltas, with nothing persisted.
+      </p>
+      <ol className="mt-4 border-t border-line">
+        {[
+          'Open the graph explorer and click any edge',
+          'Choose “Remove edge in what-if”',
+          'Review resolved findings and reachability deltas',
+        ].map((step, index) => (
+          <li key={step} className="flex items-start gap-3 border-b border-line py-2.5 text-[12.5px] text-ink-700">
+            <span className="font-mono text-[10px] leading-5 text-ink-400">0{index + 1}</span>
+            {step}
+          </li>
+        ))}
+      </ol>
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <Link to="/app/graph" className={buttonClass('primary', 'md')}>
+          Open what-if explorer
+        </Link>
+        {hasFindings ? (
+          <span className="text-[11.5px] text-ink-400">Try removing a GRANTS edge into a break-glass policy.</span>
+        ) : null}
       </div>
     </section>
   );
@@ -542,14 +492,14 @@ export function OverviewPage() {
         eyebrow={
           <span className="inline-flex flex-wrap items-center gap-2">
             Access overview
-            <span className="text-slate-600">·</span>
+            <span className="text-ink-400">·</span>
             <SourceBadge source={snapshot.source} />
           </span>
         }
         title="Access overview"
         description={
           <>
-            <span className="font-medium text-slate-200">{snapshot.label}</span> analyzed {timeAgo(snapshot.createdAt)} —{' '}
+            <span className="font-medium text-ink-800">{snapshot.label}</span> analyzed {timeAgo(snapshot.createdAt)} —{' '}
             {summary.userCount} identities, {pluralize(summary.criticalResourceCount, 'critical resource')} and{' '}
             {pluralize(summary.totalEdges, 'edge')} in scope.
           </>
@@ -557,44 +507,39 @@ export function OverviewPage() {
         actions={
           <>
             <Link to="/app/findings" className={buttonClass('secondary', 'sm')}>
-              <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
               Findings
             </Link>
             {snapshots.length > 1 ? (
               <Link to="/app/drift" className={buttonClass('secondary', 'sm')}>
-                <GitCompareArrows className="h-3.5 w-3.5" aria-hidden="true" />
                 View drift
               </Link>
             ) : null}
             <Link to="/app/graph" className={buttonClass('primary', 'sm')}>
-              <Network className="h-3.5 w-3.5" aria-hidden="true" />
               Explore graph
             </Link>
           </>
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
+      <div className="grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
+        <StatCell
           label="Critical escalation paths"
           value={summary.criticalEscalationPaths}
-          icon={GitBranch}
-          accent={SEVERITY_META.CRITICAL.color}
           sub={
             <>
-              <span className="font-mono text-slate-200">{summary.highEscalationPaths}</span> high ·{' '}
-              <span className="font-mono text-slate-200">{summary.escalationPaths}</span> total escalation paths
+              <span className="font-mono text-ink-800">{summary.highEscalationPaths}</span> high ·{' '}
+              <span className="font-mono text-ink-800">{summary.escalationPaths}</span> total escalation paths
             </>
           }
           footer={
-            <div className="relative mt-3">
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.05]">
+            <div className="mt-3">
+              <div className="h-1.5 w-full overflow-hidden bg-mist">
                 <div
-                  className="h-full rounded-full bg-rose-400/90 transition-all duration-500"
+                  className="h-full bg-ink-950 transition-all duration-500"
                   style={{ width: `${criticalShare}%` }}
                 />
               </div>
-              <div className="mt-1.5 font-mono text-[10px] text-slate-500">
+              <div className="mt-1.5 font-mono text-[10px] text-ink-400">
                 {criticalShare}% of paths terminate at critical assets
               </div>
             </div>
@@ -603,11 +548,9 @@ export function OverviewPage() {
           linkLabel="Inspect critical paths"
         />
 
-        <StatCard
+        <StatCell
           label="Circular inheritance"
           value={summary.cycles}
-          icon={RefreshCw}
-          accent={summary.cycles === 0 ? '#34d399' : '#fbbf24'}
           sub={
             summary.cycles === 0
               ? 'No loops found by Tarjan SCC across the inheritance graph.'
@@ -617,15 +560,13 @@ export function OverviewPage() {
           linkLabel={summary.cycles === 0 ? 'Review cycle analysis' : 'Inspect cycles'}
         />
 
-        <StatCard
+        <StatCell
           label="Shadow admins"
           value={summary.shadowAdmins}
-          icon={Crown}
-          accent="#a78bfa"
           sub={
             <>
               Identities reaching ≥ 60% of all critical resources — at least{' '}
-              <span className="font-mono text-slate-200">
+              <span className="font-mono text-ink-800">
                 {Math.max(2, Math.ceil(summary.criticalResourceCount * 0.6))}
               </span>{' '}
               of {summary.criticalResourceCount}.
@@ -635,11 +576,9 @@ export function OverviewPage() {
           linkLabel="Inspect shadow admins"
         />
 
-        <StatCard
+        <StatCell
           label="Critical resources"
           value={summary.criticalResourceCount}
-          icon={Database}
-          accent="#22d3ee"
           sub={
             <>
               Across {pluralize(summary.totalNodes, 'node')} and {pluralize(summary.totalEdges, 'edge')} in{' '}
@@ -654,26 +593,26 @@ export function OverviewPage() {
       <div className="grid items-start gap-5 xl:grid-cols-12">
         <div className="space-y-5 xl:col-span-7">
           <section className="panel p-5 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
               <div>
-                <h2 className="text-[15px] font-semibold tracking-tight text-white">Blast radius ranking</h2>
-                <p className="mt-1 max-w-lg text-[12.5px] leading-relaxed text-slate-500">
+                <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink-950">Blast radius ranking</h2>
+                <p className="mt-1 max-w-lg text-[12.5px] leading-relaxed text-ink-500">
                   Resources each identity can reach by DFS traversal, ranked by total reach then critical exposure.
                   Select a row to inspect the identity in the graph.
                 </p>
               </div>
-              <div className="hidden items-center gap-3 pt-1 text-[10.5px] text-slate-500 sm:flex">
+              <div className="hidden items-center gap-3 pt-1 font-mono text-[9.5px] uppercase tracking-[0.06em] text-ink-400 sm:flex">
                 {(['CRITICAL', 'HIGH', 'MEDIUM'] as const).map((key) => (
                   <span key={key} className="inline-flex items-center gap-1.5">
                     <span
-                      className="h-1.5 w-1.5 rounded-full"
+                      className="h-1.5 w-1.5 rounded-[1px]"
                       style={{ backgroundColor: SEVERITY_META[key].color }}
                     />
                     {SEVERITY_META[key].label}
                   </span>
                 ))}
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
+                  <span className="h-1.5 w-1.5 rounded-[1px] bg-ink-200" />
                   Low
                 </span>
               </div>
@@ -681,14 +620,13 @@ export function OverviewPage() {
 
             {blastRadius.length === 0 ? (
               <EmptyState
-                icon={Database}
                 title="No identities in this snapshot"
                 description="Blast radius ranking needs at least one USER node. Add identities to your policy export and upload it again."
-                className="mt-4 border-0 bg-transparent py-8 shadow-none"
+                className="mt-4 border-0 bg-transparent py-8"
               />
             ) : (
               <>
-                <div className="mt-4 divide-y divide-white/[0.04]">
+                <div className="mt-2 divide-y divide-line">
                   {displayedBlast.map((entry) => (
                     <BlastRow
                       key={entry.externalId}
@@ -699,14 +637,13 @@ export function OverviewPage() {
                   ))}
                 </div>
                 {blastRadius.length > BLAST_PREVIEW_COUNT ? (
-                  <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/[0.06] pt-3">
-                    <span className="text-[11.5px] text-slate-500">
+                  <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
+                    <span className="text-[11.5px] text-ink-400">
                       Showing {displayedBlast.length} of {blastRadius.length} identities
                     </span>
                     <Button
                       variant="ghost"
                       size="sm"
-                      icon={showAllBlast ? ChevronUp : ChevronDown}
                       onClick={() => setShowAllBlast((value) => !value)}
                     >
                       {showAllBlast ? 'Show top identities' : `Show all ${blastRadius.length}`}
@@ -727,7 +664,7 @@ export function OverviewPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-1 text-[11.5px] text-slate-600">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-1 text-[11.5px] text-ink-400">
         <span>
           {resourceCount > 0
             ? `${pluralize(resourceCount, 'critical asset')} require the strictest review`

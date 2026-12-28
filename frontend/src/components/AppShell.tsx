@@ -1,20 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Building2,
-  Database,
-  GitCompareArrows,
-  LayoutDashboard,
-  Layers,
-  LogOut,
-  Menu,
-  Network,
-  Plus,
-  ShieldAlert,
-  X,
-  type LucideIcon,
-} from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import type { ShellContextValue } from '../lib/shell';
@@ -33,10 +19,10 @@ const PAGE_TITLES: Array<{ match: (pathname: string) => boolean; title: string }
 ];
 
 const ROLE_BADGE: Record<MemberRole, string> = {
-  OWNER: 'border-accent-400/30 bg-accent-400/10 text-accent-200',
-  ADMIN: 'border-violet-400/30 bg-violet-500/10 text-violet-200',
-  ANALYST: 'border-sky-400/30 bg-sky-500/10 text-sky-200',
-  VIEWER: 'border-slate-400/25 bg-slate-500/10 text-slate-300',
+  OWNER: 'border-ink-950 bg-ink-950 text-paper',
+  ADMIN: 'border-line-strong bg-mist text-ink-900',
+  ANALYST: 'border-line bg-paper text-ink-700',
+  VIEWER: 'border-line bg-paper text-ink-500',
 };
 
 function snapshotStorageKey(workspaceId: string): string {
@@ -54,14 +40,13 @@ function readStoredSnapshot(workspaceId: string): string | null {
 interface NavItem {
   to: string;
   label: string;
-  icon: LucideIcon;
+  /** Two-digit ledger index rendered in mono before the label. */
+  index: string;
   end?: boolean;
   badge?: number;
-  badgeTone?: 'rose' | 'amber';
 }
 
 function NavEntry({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
-  const Icon = item.icon;
   return (
     <NavLink
       to={item.to}
@@ -69,32 +54,34 @@ function NavEntry({ item, onNavigate }: { item: NavItem; onNavigate?: () => void
       onClick={onNavigate}
       className={({ isActive }) =>
         cn(
-          'group flex items-center gap-2.5 rounded-xl border px-3 py-2 text-[13.5px] font-medium transition duration-150',
+          'group relative flex items-center gap-3 border-b border-line/70 py-2.5 pl-3 pr-2 text-[13px] font-medium transition-colors duration-150',
           isActive
-            ? 'border-accent-400/20 bg-accent-400/[0.09] text-white'
-            : 'border-transparent text-slate-400 hover:bg-white/[0.04] hover:text-slate-100',
+            ? 'bg-mist/70 text-ink-950'
+            : 'text-ink-500 hover:bg-mist/40 hover:text-ink-900',
         )
       }
     >
       {({ isActive }) => (
         <>
-          <Icon
+          <span
             className={cn(
-              'h-[17px] w-[17px] shrink-0 transition',
-              isActive ? 'text-accent-300' : 'text-slate-500 group-hover:text-slate-300',
+              'absolute inset-y-0 left-0 w-[2px] transition-colors',
+              isActive ? 'bg-accent-600' : 'bg-transparent',
             )}
             aria-hidden="true"
           />
+          <span
+            className={cn(
+              'w-5 shrink-0 font-mono text-[9.5px] tabular-nums tracking-[0.06em]',
+              isActive ? 'text-accent-700' : 'text-ink-400 group-hover:text-ink-600',
+            )}
+            aria-hidden="true"
+          >
+            {item.index}
+          </span>
           <span className="flex-1 truncate">{item.label}</span>
           {typeof item.badge === 'number' && item.badge > 0 ? (
-            <span
-              className={cn(
-                'rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-medium leading-none',
-                item.badgeTone === 'amber'
-                  ? 'border-amber-400/25 bg-amber-500/10 text-amber-200'
-                  : 'border-rose-400/25 bg-rose-500/10 text-rose-200',
-              )}
-            >
+            <span className="border border-line bg-paper px-1.5 py-0.5 font-mono text-[10px] font-medium leading-none text-ink-800">
               {item.badge}
             </span>
           ) : null}
@@ -187,12 +174,12 @@ export function AppShell() {
   );
 
   const primaryNav: NavItem[] = [
-    { to: '/app', label: 'Overview', icon: LayoutDashboard, end: true },
-    { to: '/app/graph', label: 'Graph explorer', icon: Network },
-    { to: '/app/findings', label: 'Findings', icon: ShieldAlert, badge: criticalCount, badgeTone: 'rose' },
-    { to: '/app/drift', label: 'Snapshot drift', icon: GitCompareArrows },
+    { to: '/app', label: 'Overview', index: '01', end: true },
+    { to: '/app/graph', label: 'Graph explorer', index: '02' },
+    { to: '/app/findings', label: 'Findings', index: '03', badge: criticalCount },
+    { to: '/app/drift', label: 'Snapshot drift', index: '04' },
   ];
-  const dataNav: NavItem[] = [{ to: '/app/snapshots', label: 'Snapshots', icon: Database }];
+  const dataNav: NavItem[] = [{ to: '/app/snapshots', label: 'Snapshots', index: '05' }];
 
   const pageTitle = PAGE_TITLES.find((entry) => entry.match(location.pathname))?.title ?? 'Console';
 
@@ -201,16 +188,15 @@ export function AppShell() {
       <div className="flex min-h-screen items-center justify-center px-6">
         <div className="panel max-w-md p-8 text-center">
           <LogoMark className="mx-auto h-10 w-10" />
-          <h1 className="mt-4 text-lg font-semibold text-white">No workspace available</h1>
-          <p className="mt-2 text-sm text-slate-400">
+          <h1 className="mt-4 text-lg font-semibold tracking-[-0.02em] text-ink-950">No workspace available</h1>
+          <p className="mt-2 text-sm leading-relaxed text-ink-500">
             Your account is not attached to a workspace yet. Sign out and create a new account to get started.
           </p>
           <button
             type="button"
             onClick={() => logout()}
-            className="mt-5 inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-4 text-sm font-medium text-slate-100 hover:bg-white/[0.08]"
+            className="mt-5 inline-flex h-9 items-center gap-2 rounded border border-line bg-paper px-4 text-sm font-medium text-ink-900 transition-colors hover:border-line-strong hover:bg-raised"
           >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
             Sign out
           </button>
         </div>
@@ -220,91 +206,80 @@ export function AppShell() {
 
   const sidebarContent = (onNavigate?: () => void) => (
     <>
-      <div className="flex h-16 items-center justify-between px-4">
-        <NavLink to="/app" onClick={onNavigate} className="rounded-xl">
+      <div className="flex h-16 items-center justify-between border-b border-line px-4">
+        <NavLink to="/app" onClick={onNavigate} className="rounded">
           <Logo />
         </NavLink>
         <button
           type="button"
-          className="rounded-lg p-2 text-slate-400 hover:bg-white/[0.06] hover:text-white lg:hidden"
+          className="rounded p-2 text-ink-500 transition-colors hover:bg-mist hover:text-ink-950 lg:hidden"
           onClick={() => setMobileOpen(false)}
           aria-label="Close navigation"
         >
-          <X className="h-4 w-4" aria-hidden="true" />
+          <span aria-hidden="true" className="block text-base leading-none">
+            ×
+          </span>
         </button>
       </div>
 
-      <div className="px-3 pt-1">
-        <div className="rounded-2xl border border-white/[0.06] bg-white/[0.025] p-3">
-          <div className="flex items-center gap-2 font-mono text-[9.5px] uppercase tracking-[0.18em] text-slate-500">
-            <Building2 className="h-3 w-3" aria-hidden="true" />
-            Workspace
+      <div className="border-b border-line px-4 py-4">
+        <div className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink-400">Workspace</div>
+        {workspaces.length > 1 ? (
+          <select
+            aria-label="Switch workspace"
+            value={activeWorkspaceId ?? ''}
+            onChange={(event) => setActiveWorkspace(event.target.value)}
+            className="mt-2 w-full cursor-pointer rounded border border-line bg-paper px-2 py-1.5 text-[12.5px] font-medium text-ink-900 outline-none transition-colors hover:border-line-strong focus:border-accent-600 focus-visible:ring-2 focus-visible:ring-accent-600/30"
+          >
+            {workspaces.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <div className="mt-1.5 truncate text-[13px] font-medium text-ink-950" title={workspace.name}>
+            {workspace.name}
           </div>
-          {workspaces.length > 1 ? (
-            <select
-              aria-label="Switch workspace"
-              value={activeWorkspaceId ?? ''}
-              onChange={(event) => setActiveWorkspace(event.target.value)}
-              className="mt-1.5 w-full cursor-pointer rounded-lg border border-white/10 bg-ink-900/80 px-2 py-1.5 text-[12.5px] font-medium text-slate-100 outline-none focus:border-accent-400/50"
-            >
-              {workspaces.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <div className="mt-1 truncate text-[13px] font-medium text-slate-100" title={workspace.name}>
-              {workspace.name}
-            </div>
-          )}
-          <div className="mt-2 flex items-center justify-between gap-2">
-            <span
-              className={cn(
-                'rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-wider',
-                ROLE_BADGE[workspace.role] ?? ROLE_BADGE.VIEWER,
-              )}
-            >
-              {workspace.role}
-            </span>
-            <span className="font-mono text-[10px] text-slate-500">
-              {snapshots.length} {snapshots.length === 1 ? 'snapshot' : 'snapshots'}
-            </span>
-          </div>
+        )}
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <span
+            className={cn(
+              'border px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-[0.1em]',
+              ROLE_BADGE[workspace.role] ?? ROLE_BADGE.VIEWER,
+            )}
+          >
+            {workspace.role}
+          </span>
+          <span className="font-mono text-[10px] text-ink-400">
+            {snapshots.length} {snapshots.length === 1 ? 'snapshot' : 'snapshots'}
+          </span>
         </div>
       </div>
 
-      <nav className="mt-5 flex-1 space-y-5 overflow-y-auto px-3 pb-4" aria-label="Primary">
-        <div>
-          <div className="px-3 pb-1.5 font-mono text-[9.5px] uppercase tracking-[0.2em] text-slate-600">
-            Monitor
-          </div>
-          <div className="space-y-1">
-            {primaryNav.map((item) => (
-              <NavEntry key={item.to} item={item} onNavigate={onNavigate} />
-            ))}
-          </div>
+      <nav className="flex-1 overflow-y-auto px-4 pb-4 pt-5" aria-label="Primary">
+        <div className="font-mono text-[9.5px] uppercase tracking-[0.2em] text-ink-400">Monitor</div>
+        <div className="mt-2 border-t border-line">
+          {primaryNav.map((item) => (
+            <NavEntry key={item.to} item={item} onNavigate={onNavigate} />
+          ))}
         </div>
-        <div>
-          <div className="px-3 pb-1.5 font-mono text-[9.5px] uppercase tracking-[0.2em] text-slate-600">
-            Data
-          </div>
-          <div className="space-y-1">
-            {dataNav.map((item) => (
-              <NavEntry key={item.to} item={item} onNavigate={onNavigate} />
-            ))}
-          </div>
+        <div className="mt-6 font-mono text-[9.5px] uppercase tracking-[0.2em] text-ink-400">Data</div>
+        <div className="mt-2 border-t border-line">
+          {dataNav.map((item) => (
+            <NavEntry key={item.to} item={item} onNavigate={onNavigate} />
+          ))}
         </div>
       </nav>
 
-      <div className="border-t border-white/[0.06] p-3">
-        <div className="flex items-center gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.025] p-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent-400/80 to-violet-500/80 text-[11px] font-semibold text-ink-950">
+      <div className="border-t border-line px-4 py-3">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center border border-ink-950 bg-ink-950 font-mono text-[10px] font-medium text-paper">
             {initials(user?.displayName || user?.email || 'You')}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[12.5px] font-medium text-slate-100">{user?.displayName}</div>
-            <div className="truncate text-[11px] text-slate-500">{user?.email}</div>
+            <div className="truncate text-[12.5px] font-medium text-ink-900">{user?.displayName}</div>
+            <div className="truncate font-mono text-[10px] text-ink-400">{user?.email}</div>
           </div>
           <button
             type="button"
@@ -312,11 +287,11 @@ export function AppShell() {
               logout();
               navigate('/');
             }}
-            className="rounded-lg p-2 text-slate-500 transition hover:bg-white/[0.06] hover:text-rose-300"
+            className="rounded px-2 py-1.5 font-mono text-[9.5px] uppercase tracking-[0.08em] text-ink-500 transition-colors hover:bg-mist hover:text-ink-950"
             title="Sign out"
             aria-label="Sign out"
           >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
+            Out
           </button>
         </div>
       </div>
@@ -324,18 +299,18 @@ export function AppShell() {
   );
 
   return (
-    <div className="flex min-h-screen w-full">
+    <div className="flex min-h-screen w-full bg-canvas">
       {/* Mobile sidebar */}
       {mobileOpen ? (
         <div
-          className="fixed inset-0 z-40 bg-black/65 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-ink-950/35 lg:hidden"
           onClick={() => setMobileOpen(false)}
           aria-hidden="true"
         />
       ) : null}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-[272px] flex-col border-r border-white/[0.06] bg-ink-950/[0.97] backdrop-blur-xl transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:shrink-0 lg:translate-x-0 lg:bg-ink-950/50',
+          'fixed inset-y-0 left-0 z-50 flex w-[272px] flex-col border-r border-line bg-paper transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:shrink-0 lg:translate-x-0',
           mobileOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
@@ -343,38 +318,34 @@ export function AppShell() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-white/[0.06] bg-ink-950/80 px-4 backdrop-blur-xl sm:px-6 lg:px-7">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-line bg-paper px-4 sm:px-6 lg:px-7">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="rounded-lg border border-white/10 bg-white/[0.03] p-2 text-slate-300 hover:bg-white/[0.07] hover:text-white lg:hidden"
+              className="rounded border border-line bg-mist px-2.5 py-1.5 font-mono text-[9.5px] uppercase tracking-[0.08em] text-ink-700 transition-colors hover:border-line-strong hover:text-ink-950 lg:hidden"
               aria-label="Open navigation"
             >
-              <Menu className="h-4 w-4" aria-hidden="true" />
+              Menu
             </button>
-            <LogoMark className="h-7 w-7 sm:hidden" />
+            <LogoMark className="h-6 w-6 sm:hidden" />
             <div className="hidden min-w-0 items-center gap-2 sm:flex">
-              <span className="truncate text-sm font-medium text-slate-100">{pageTitle}</span>
-              <span className="text-slate-700" aria-hidden="true">
+              <span className="truncate text-[13px] font-medium text-ink-900">{pageTitle}</span>
+              <span className="text-ink-300" aria-hidden="true">
                 /
               </span>
-              <span className="truncate text-xs text-slate-500">{workspace.name}</span>
+              <span className="truncate text-xs text-ink-400">{workspace.name}</span>
             </div>
           </div>
 
           <div className="flex min-w-0 items-center gap-2">
             {snapshots.length > 0 ? (
               <div className="relative flex min-w-0 items-center">
-                <Layers
-                  className="pointer-events-none absolute left-3 hidden h-3.5 w-3.5 text-accent-300/80 sm:block"
-                  aria-hidden="true"
-                />
                 <select
                   aria-label="Active snapshot"
                   value={selectedSnapshot?.id ?? ''}
                   onChange={(event) => selectSnapshot(event.target.value)}
-                  className="h-9 w-full max-w-[190px] cursor-pointer appearance-none truncate rounded-xl border border-white/10 bg-ink-900/80 pl-3 pr-8 text-[12.5px] font-medium text-slate-100 outline-none transition hover:border-white/20 focus:border-accent-400/60 sm:max-w-[330px] sm:pl-8"
+                  className="h-9 w-full max-w-[190px] cursor-pointer appearance-none truncate rounded border border-line bg-paper pl-3 pr-8 font-mono text-[11px] text-ink-900 outline-none transition-colors hover:border-line-strong focus:border-accent-600 focus-visible:ring-2 focus-visible:ring-accent-600/30 sm:max-w-[330px]"
                   title={selectedSnapshot ? `${selectedSnapshot.label} · ${timeAgo(selectedSnapshot.createdAt)}` : undefined}
                 >
                   {snapshots.map((snapshot) => (
@@ -385,7 +356,7 @@ export function AppShell() {
                 </select>
                 <svg
                   viewBox="0 0 12 12"
-                  className="pointer-events-none absolute right-2.5 h-3 w-3 text-slate-500"
+                  className="pointer-events-none absolute right-2.5 h-3 w-3 text-ink-400"
                   fill="none"
                   aria-hidden="true"
                 >
@@ -393,15 +364,15 @@ export function AppShell() {
                 </svg>
               </div>
             ) : (
-              <span className="hidden text-xs text-slate-500 sm:inline">No snapshots yet</span>
+              <span className="hidden text-xs text-ink-400 sm:inline">No snapshots yet</span>
             )}
             <Link
               to="/app/snapshots#upload"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-slate-300 transition hover:border-accent-400/30 hover:bg-accent-400/10 hover:text-accent-200"
+              className="inline-flex h-9 shrink-0 items-center justify-center rounded border border-line bg-paper px-3 font-mono text-[9.5px] uppercase tracking-[0.08em] text-ink-700 transition-colors hover:border-line-strong hover:bg-mist hover:text-ink-950"
               title="Upload a snapshot"
               aria-label="Upload a snapshot"
             >
-              <Plus className="h-4 w-4" aria-hidden="true" />
+              + Upload
             </Link>
           </div>
         </header>

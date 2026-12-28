@@ -129,9 +129,9 @@ export function AccessEdge({
     parallelCount,
   );
 
-  const tagWidth = Math.max(46, label.length * 6 + 18);
-  const tagStroke = highlighted ? `${color}88` : 'rgba(148, 163, 184, 0.3)';
-  const tagFill = highlighted ? color : '#cbd5e1';
+  const tagWidth = Math.max(46, label.length * 6 + 16);
+  const tagStroke = highlighted ? color : dimmed ? '#E2DED3' : '#D8D3C6';
+  const tagFill = highlighted ? '#FFFFFF' : dimmed ? '#B8B2A4' : '#777164';
 
   return (
     <>
@@ -144,7 +144,7 @@ export function AccessEdge({
         style={{
           ...style,
           stroke: color,
-          strokeWidth: highlighted ? 2.4 : dimmed ? 1.15 : 1.5,
+          strokeWidth: highlighted ? 2.2 : dimmed ? 1 : 1.35,
           strokeLinecap: 'round',
         }}
       />
@@ -156,11 +156,11 @@ export function AccessEdge({
       >
         <rect
           x={-tagWidth / 2}
-          y={-9}
+          y={-8}
           width={tagWidth}
-          height={18}
-          rx={6}
-          fill="#0a1120"
+          height={16}
+          rx={2}
+          fill={highlighted ? color : '#FAF9F6'}
           stroke={tagStroke}
           strokeWidth={1}
         />
@@ -170,7 +170,7 @@ export function AccessEdge({
           textAnchor="middle"
           dominantBaseline="central"
           fill={tagFill}
-          fontSize={8.5}
+          fontSize={8}
           fontWeight={600}
           letterSpacing="0.06em"
           style={{ fontFamily: "'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace" }}
