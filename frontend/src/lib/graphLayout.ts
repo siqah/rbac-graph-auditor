@@ -153,7 +153,7 @@ export function layoutGraph(nodes: GraphNode[], edges: GraphEdge[]): LayoutResul
   bestOrder.forEach((ids, column) => {
     if (ids.length === 0) return;
     const columnHeight = ids.length * NODE_HEIGHT + (ids.length - 1) * ROW_GAP;
-    // Centre shorter columns vertically so the flow reads like a balanced left-to-right fan.
+    // Centre shorter columns vertically to produce a balanced left-to-right flow.
     const top = PADDING + (contentHeight - columnHeight) / 2;
     const x = PADDING + column * (NODE_WIDTH + COLUMN_GAP);
     ids.forEach((id, row) => {

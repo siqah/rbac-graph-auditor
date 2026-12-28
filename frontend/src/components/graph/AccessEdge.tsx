@@ -7,7 +7,7 @@ export type AccessEdgeData = {
   edgeType: EdgeType;
   /** Text shown in the tag along the edge (usually the raw edge type). */
   label: string;
-  /** Stroke colour when highlighted / normal colour when not. */
+  /** Stroke colour when highlighted, or the default colour otherwise. */
   color: string;
   highlighted: boolean;
   dimmed: boolean;
@@ -60,8 +60,8 @@ function buildGeometry(
 
   if (route === 'same-column') {
     // Both anchors sit on the right edge of their node (same x), so the edge bows out to the right
-    // of the column. Upward edges bow slightly wider than downward ones, which separates the two
-    // arcs of a mutual-assumption cycle; parallel edges nest at increasing distances.
+    // of the column. Upward edges bow slightly wider than downward ones, separating the two arcs
+    // of a mutual-assumption cycle; parallel edges nest at increasing distances.
     const spread = parallelCount > 1 ? Math.abs(parallelIndex - (parallelCount - 1) / 2) : 0;
     const directionKick = sourceY > targetY ? 24 : 0;
     const out = 56 + directionKick + parallelIndex * 24 + spread * 10;

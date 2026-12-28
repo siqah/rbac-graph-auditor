@@ -32,7 +32,10 @@ public class DemoService {
         this.workspaceAccessService = workspaceAccessService;
     }
 
-    /** Seeds the demo pair into an existing workspace (caller must be a workspace member). */
+    /**
+     * Seeds the baseline and post-change demo snapshots into an existing workspace.
+     * The caller must be a workspace member.
+     */
     @Transactional
     public List<SnapshotDto> loadIntoWorkspace(UUID workspaceId, UUID userId) {
         workspaceAccessService.requireWorkspace(workspaceId, userId);
@@ -40,8 +43,8 @@ public class DemoService {
     }
 
     /**
-     * Creates the baseline and post-change snapshots. Used for brand-new demo workspaces
-     * during demo login/registration, so no membership check is needed here.
+     * Creates the baseline and post-change snapshots for a newly provisioned demo workspace
+     * during demo login or registration. No membership check is required at this point.
      */
     @Transactional
     public List<SnapshotDto> seedSnapshots(UUID workspaceId) {

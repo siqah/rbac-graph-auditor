@@ -134,8 +134,8 @@ function EdgeConnector({
  *  - cycles as the loop reconstructed from the strongly connected component,
  *  - shadow admins as the reached critical resources plus their shortest-path tree.
  *
- * With no `emphasizedEdges` the whole chain is rendered in ink. Drift views pass a set of
- * triggering edges, which are singled out with the single semantic accent.
+ * With no `emphasizedEdges` the whole chain is rendered in ink. Drift views provide a set of
+ * triggering edges, which are highlighted with the semantic accent.
  */
 export function PathView({ finding, emphasizedEdges, onNodeClick, className }: PathViewProps) {
   const { findingType, path } = finding;

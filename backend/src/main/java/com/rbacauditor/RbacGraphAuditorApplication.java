@@ -5,8 +5,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 
-// Authentication is stateless JWT; exclude the default in-memory user so Spring
-// Security does not generate and log a throwaway password at startup.
+// Authentication uses stateless JWTs. Excluding the default in-memory user prevents
+// Spring Security from generating and logging a default password at startup.
 @SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)
 @ConfigurationPropertiesScan
 public class RbacGraphAuditorApplication {

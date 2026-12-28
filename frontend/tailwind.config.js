@@ -19,7 +19,7 @@ export default {
           DEFAULT: '#D8D3C6',
           strong: '#B8B2A3',
         },
-        // Single primary text ramp (warm near-black → faint)
+        // Primary text ramp (warm near-black to faint)
         ink: {
           950: '#17150F',
           900: '#211F18',
@@ -32,7 +32,7 @@ export default {
           200: '#D5D0C3',
           100: '#E7E3D9',
         },
-        // One semantic accent: burnt signal orange — primary actions & active states only
+        // Single semantic accent reserved for primary actions and active states
         accent: {
           50: '#FBF1EB',
           100: '#F6E1D5',

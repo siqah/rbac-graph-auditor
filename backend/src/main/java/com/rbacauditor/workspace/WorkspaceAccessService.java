@@ -8,9 +8,10 @@ import org.springframework.stereotype.Service;
 import java.util.UUID;
 
 /**
- * Single choke point for workspace tenant isolation. Every snapshot, finding, drift or
- * simulation request resolves through here before touching data. Unknown workspaces and
- * workspaces owned by another tenant both return 404 to avoid leaking existence.
+ * Central authorization boundary for workspace tenant isolation. Every snapshot, finding,
+ * drift, or simulation request resolves through this service before accessing data.
+ * Unknown workspaces and workspaces owned by another tenant both return 404 to avoid
+ * leaking existence.
  */
 @Service
 public class WorkspaceAccessService {

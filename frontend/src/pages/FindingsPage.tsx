@@ -78,7 +78,7 @@ export function FindingsPage() {
     );
   };
 
-  // Keep the URL shareable — debounce the free-text query into ?q=.
+  // Keep the URL shareable by debouncing the free-text query into the ?q= parameter.
   useEffect(() => {
     const handle = window.setTimeout(() => {
       if ((searchParams.get('q') ?? '') !== searchText.trim()) {
@@ -89,7 +89,7 @@ export function FindingsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchText]);
 
-  // Sync the input if the URL changes from elsewhere (e.g. browser back).
+  // Synchronize the input when the URL changes externally, such as browser navigation.
   useEffect(() => {
     setSearchText((current) => (current.trim() === qParam ? current : qParam));
     // eslint-disable-next-line react-hooks/exhaustive-deps

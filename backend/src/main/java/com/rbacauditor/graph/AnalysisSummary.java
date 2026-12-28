@@ -1,8 +1,8 @@
 package com.rbacauditor.graph;
 
 /**
- * Aggregate metrics for one analyzed graph. Used by the overview dashboard, simulation
- * responses and drift reports so every screen counts findings the same way.
+ * Aggregate metrics for one analyzed graph. Shared by the overview dashboard, simulation
+ * responses, and drift reports so every view reports consistent finding counts.
  */
 public record AnalysisSummary(
         int totalNodes,

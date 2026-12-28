@@ -67,7 +67,7 @@ public class JwtService {
             return raw;
         }
         try {
-            // Short dev secrets are stretched to the 256-bit minimum required by HS256.
+            // Short development secrets are expanded with SHA-256 to meet the 256-bit HS256 minimum.
             return MessageDigest.getInstance("SHA-256").digest(raw);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is required by the Java platform", e);

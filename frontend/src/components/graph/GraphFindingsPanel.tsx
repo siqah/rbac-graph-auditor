@@ -36,7 +36,7 @@ export function GraphFindingsPanel({
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>('ALL');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('ALL');
 
-  // Fresh filters for every snapshot (the panel stays mounted while tabs switch).
+  // Reset filters when the snapshot changes; the panel remains mounted while tabs switch.
   useEffect(() => {
     setSearch('');
     setSeverityFilter('ALL');

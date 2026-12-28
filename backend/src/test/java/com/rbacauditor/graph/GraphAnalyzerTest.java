@@ -54,7 +54,7 @@ class GraphAnalyzerTest {
                 .containsExactly(EdgeType.MEMBER_OF, EdgeType.MEMBER_OF, EdgeType.ASSUMES);
         assertThat(toAdmin.description()).contains("in 3 hops");
 
-        // The direct edge beats the 4-edge policy detour.
+        // The direct edge takes precedence over the four-edge policy detour.
         assertThat(toAdmin.path().edges()).hasSize(3);
 
         FindingDraft toSuper = escalations.stream()

@@ -33,7 +33,7 @@ export function AccessNode({ data }: NodeProps<AccessFlowNode>) {
   const style: CSSProperties = {
     width: NODE_WIDTH,
     borderColor: selected ? accent : highlighted ? accent : undefined,
-    // Crisp 1px ring (no blur): doubles as the DOM signal for active/highlighted nodes.
+    // Solid 1px ring (no blur): also serves as the DOM signal for active and highlighted nodes.
     boxShadow: selected
       ? `0 0 0 1.5px ${accent}`
       : highlighted
@@ -93,8 +93,8 @@ export function AccessNode({ data }: NodeProps<AccessFlowNode>) {
         </span>
       ) : null}
 
-      {/* Hidden routing anchors: forward edges leave right → enter left, backward edges use the
-          facing sides across the column gap, and same-column edges arc from right to right. */}
+      {/* Hidden routing anchors: forward edges leave right and enter left, backward edges use
+          the facing sides across the column gap, and same-column edges arc from right to right. */}
       <Handle type="target" position={Position.Left} id="in-left" isConnectable={false} />
       <Handle type="target" position={Position.Right} id="in-right" isConnectable={false} />
       <Handle type="source" position={Position.Right} id="out-right" isConnectable={false} />

@@ -8,10 +8,10 @@ import java.util.HexFormat;
 import java.util.stream.Collectors;
 
 /**
- * Stable semantic identity of a finding. Two snapshots "have the same finding" when their
- * keys match, regardless of database ids or creation timestamps. Keys are fixed-length
- * (prefix + SHA-256) so long external ids or large strongly connected components can never
- * overflow the {@code findings.finding_key} column.
+ * Stable semantic identity of a finding. A finding represents the same issue across two
+ * snapshots when their keys match, regardless of database ids or creation timestamps. Keys
+ * have a fixed length (prefix + SHA-256), so long external ids or large strongly connected
+ * components cannot overflow the {@code findings.finding_key} column.
  */
 public final class FindingKeys {
 

@@ -1,14 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import type { ShellContextValue } from '../lib/shell';
-import type { MemberRole, Snapshot } from '../lib/types';
-import { cn, errorMessage, initials, timeAgo } from '../lib/utils';
+import { useShellData } from '../lib/shell';
+import type { MemberRole } from '../lib/types';
+import { cn, initials, timeAgo } from '../lib/utils';
 import { Logo, LogoMark } from './Logo';
-
-const EMPTY_SNAPSHOTS: Snapshot[] = [];
 
 const PAGE_TITLES: Array<{ match: (pathname: string) => boolean; title: string }> = [
   { match: (p) => p === '/app' || p === '/app/', title: 'Access overview' },
@@ -24,18 +22,6 @@ const ROLE_BADGE: Record<MemberRole, string> = {
   ANALYST: 'border-line bg-paper text-ink-700',
   VIEWER: 'border-line bg-paper text-ink-500',
 };
-
-function snapshotStorageKey(workspaceId: string): string {
-  return `rbac.snapshot.v1.${workspaceId}`;
-}
-
-function readStoredSnapshot(workspaceId: string): string | null {
-  try {
-    return window.localStorage.getItem(snapshotStorageKey(workspaceId));
-  } catch {
-    return null;
-  }
-}
 
 interface NavItem {
   to: string;
@@ -92,86 +78,23 @@ function NavEntry({ item, onNavigate }: { item: NavItem; onNavigate?: () => void
 }
 
 export function AppShell() {
-  const { user, workspaces, activeWorkspace, activeWorkspaceId, setActiveWorkspace, logout } = useAuth();
+  const { user, workspaces, activeWorkspaceId, setActiveWorkspace, logout } = useAuth();
+  const { workspace, snapshots, selectedSnapshot, selectSnapshot } = useShellData();
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
-
-  const workspace = activeWorkspace;
-  const workspaceId = workspace?.id ?? '';
-
-  const snapshotsQuery = useQuery({
-    queryKey: ['snapshots', workspaceId],
-    queryFn: () => api.listSnapshots(workspaceId),
-    enabled: !!workspaceId,
-  });
-  const snapshots = snapshotsQuery.data ?? EMPTY_SNAPSHOTS;
-
-  const [selectedId, setSelectedId] = useState<string | null>(() =>
-    workspaceId ? readStoredSnapshot(workspaceId) : null,
-  );
-
-  // Reset the in-memory selection as soon as the workspace changes.
-  useEffect(() => {
-    setSelectedId(workspaceId ? readStoredSnapshot(workspaceId) : null);
-  }, [workspaceId]);
-
-  // Keep the selection valid whenever the snapshot list loads or changes.
-  useEffect(() => {
-    if (snapshots.length === 0) return;
-    setSelectedId((current) => {
-      if (current && snapshots.some((snapshot) => snapshot.id === current)) return current;
-      const stored = readStoredSnapshot(workspaceId);
-      if (stored && snapshots.some((snapshot) => snapshot.id === stored)) return stored;
-      return snapshots[0].id;
-    });
-  }, [snapshots, workspaceId]);
 
   useEffect(() => {
     setMobileOpen(false);
   }, [location.pathname]);
 
-  const selectSnapshot = useCallback(
-    (id: string) => {
-      setSelectedId(id);
-      if (!workspaceId) return;
-      try {
-        window.localStorage.setItem(snapshotStorageKey(workspaceId), id);
-      } catch {
-        // Ignore storage failures; selection still works for this session.
-      }
-    },
-    [workspaceId],
-  );
-
-  const selectedSnapshot = useMemo(
-    () => snapshots.find((snapshot) => snapshot.id === selectedId) ?? null,
-    [snapshots, selectedId],
-  );
-
-  // Shared with pages through the query cache — powers the Findings badge and warms Overview.
+  // Shares the analysis query cache with page views, supplying the Findings badge and preloading data.
   const analysisQuery = useQuery({
     queryKey: ['analysis', selectedSnapshot?.id],
     queryFn: () => api.getAnalysis(selectedSnapshot!.id),
     enabled: !!selectedSnapshot,
   });
   const criticalCount = analysisQuery.data?.summary.criticalFindings ?? 0;
-
-  const shell = useMemo<ShellContextValue>(
-    () => ({
-      workspace: workspace!,
-      snapshots,
-      snapshotsLoading: snapshotsQuery.isLoading,
-      snapshotsError: snapshotsQuery.isError ? errorMessage(snapshotsQuery.error) : null,
-      refetchSnapshots: () => {
-        void snapshotsQuery.refetch();
-      },
-      selectedSnapshot,
-      selectedSnapshotId: selectedSnapshot?.id ?? null,
-      selectSnapshot,
-    }),
-    [workspace, snapshots, snapshotsQuery, selectedSnapshot, selectSnapshot],
-  );
 
   const primaryNav: NavItem[] = [
     { to: '/app', label: 'Overview', index: '01', end: true },
@@ -300,7 +223,7 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-screen w-full bg-canvas">
-      {/* Mobile sidebar */}
+      {/* Mobile navigation backdrop */}
       {mobileOpen ? (
         <div
           className="fixed inset-0 z-40 bg-ink-950/35 lg:hidden"
@@ -379,7 +302,7 @@ export function AppShell() {
 
         <main className="flex-1 px-4 py-5 sm:px-6 lg:px-7 lg:py-6">
           <div className="mx-auto w-full max-w-[1560px]">
-            <Outlet context={shell} />
+            <Outlet />
           </div>
         </main>
       </div>

@@ -15,7 +15,7 @@ import java.util.List;
 /**
  * A deterministic 60-node enterprise IAM export for "Northwind Logistics".
  *
- * <p>Two snapshots are produced to make drift analysis meaningful:</p>
+ * <p>Two snapshots are generated to exercise drift analysis:</p>
  * <ul>
  *   <li><b>baseline</b>: contains a circular inheritance loop between {@code role:staging_ops}
  *       and {@code role:deployer}, and no path to the break-glass IAM chain or billing write role.</li>
@@ -37,7 +37,7 @@ public class DemoDataFactory {
         List<GraphEdgeData> currentEdges = currentEdges();
         List<GraphEdgeData> baselineEdges = new ArrayList<>(currentEdges);
 
-        // Removed in the post-change snapshot: resolves the staging_ops <-> deployer cycle.
+        // Removed in the post-change snapshot: resolves the cycle between staging_ops and deployer.
         GraphEdgeData circularEdge = e("role:staging_ops", "role:deployer", EdgeType.ASSUMES);
         // Added in the post-change snapshot.
         GraphEdgeData qaDeployer = e("group:qa", "role:deployer", EdgeType.MEMBER_OF);
@@ -135,7 +135,7 @@ public class DemoDataFactory {
 
     /**
      * Edge list for the post-change snapshot. Membership edges, role assumptions, policy
-     * attachments and resource grants are deliberately mixed to exercise every node type.
+     * attachments, and resource grants are interleaved to cover every node and edge type.
      */
     private List<GraphEdgeData> currentEdges() {
         List<GraphEdgeData> edges = new ArrayList<>();

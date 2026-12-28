@@ -4,7 +4,7 @@
 
 A Java 21 / Spring Boot 3.5 backend runs custom graph algorithms (no graph library, no LLM in the proof loop) over PostgreSQL. A React 18 / TypeScript / React Flow frontend presents the results as an **audit ledger**: warm stone paper, hairline rules, ink-ranked severity, and one burnt-orange accent reserved for primary actions and active state.
 
-`Java 21` · `Spring Boot 3.5` · `PostgreSQL 16` · `Flyway` · `React 18` · `TypeScript 5.7` · `Vite 6` · `React Flow 12` · `TanStack Query 5` · `Tailwind CSS 3`
+`Java 21` · `Spring Boot 3.5` · `PostgreSQL 16` · `Flyway` · `React 18` · `TypeScript 5.7` · `Vite 6` · `React Flow 12` · `TanStack Query 5` · `Zustand 5` · `Tailwind CSS 3`
 
 ---
 
@@ -94,7 +94,7 @@ Demo snapshot labels are generated from UTC dates (`prod-YYYY-MM-DD (baseline)` 
 
 Cross-cutting behavior:
 
-- **Active snapshot** drives overview, graph, findings, and top-bar selector; state lives in URL/search params where useful (`?finding=`, `?edge=`) so views are linkable.
+- **Active snapshot** drives overview, graph, findings, and top-bar selector; the selection is stored per workspace in Zustand (`rbac.snapshot.v1.<workspaceId>`), and URL/search params (`?finding=`, `?edge=`) keep views linkable.
 - **Deep links** from findings or drift open the graph with the matching finding/edge selected and the rest dimmed.
 - **Explicit UI states** for loading, empty, error, invalid upload, and zero-result filters.
 - **Keyboard & focus** — visible `focus-visible` rings on every interactive control, labeled inputs, `aria-label`s on icon-only controls, reduced-motion support.
@@ -108,7 +108,7 @@ Cross-cutting behavior:
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │ Browser (React 18 + Vite + Tailwind)                                         │
 │  Landing · Auth · Overview · Graph Explorer (@xyflow/react) · Findings ·     │
-│  Drift · Snapshots        TanStack Query cache · React Router · JWT in       │
+│  Drift · Snapshots        TanStack Query · Zustand · React Router · JWT in   │
 │                           localStorage (rbac.auth.v1)                        │
 └───────────────────────────────┬──────────────────────────────────────────────┘
                                 │  /api/*  (Bearer JWT)
@@ -144,6 +144,7 @@ Cross-cutting behavior:
 
 Design principles:
 
+- **Clear client state boundaries.** Zustand manages client state: `useAuthStore` holds the session and workspace membership (persisted to `rbac.auth.v1`), and `useShellStore` holds the per-workspace active snapshot selection (persisted to `rbac.snapshot.v1.<workspaceId>`). On startup, `initAuth(queryClient)` validates a restored session in the background and clears cached server data whenever the session changes or a request returns 401. TanStack Query owns server data, React Router owns URL state, and component-local `useState` is limited to transient UI; no React context providers are used.
 - **Deterministic by construction.** Nodes are indexed in `TreeMap` order by `externalId`; edges are sorted by `(source, target, edgeType)`; finding keys are content hashes, not database ids. Shuffling the input order produces identical findings, paths, and blast-radius rankings.
 - **Proof, not scores.** Every finding carries its ordered proof path (nodes + edges) that the UI renders step by step.
 - **Stateless API.** No sessions, no server-side token store; every request re-checks workspace membership.
@@ -485,7 +486,7 @@ npm run typecheck   # tsc --noEmit
 npm run build       # tsc --noEmit && vite build
 ```
 
-Build succeeds. Vite emits a chunk-size advisory (single bundle ≈ 588 kB minified / ≈ 174 kB gzip) — expected for a React Flow bundle; see [Limitations](#limitations-and-notes).
+Build succeeds. Vite emits a chunk-size advisory (single bundle ≈ 590 kB minified / ≈ 175 kB gzip) — expected for a React Flow bundle; see [Limitations](#limitations-and-notes).
 
 ### Browser end-to-end verification
 
@@ -547,15 +548,16 @@ rbac-graph-auditor/
 └── frontend/
     ├── Dockerfile                  # Node 22 build → nginx 1.27 Alpine
     ├── nginx.conf                  # SPA fallback, /api proxy, asset caching, gzip
-    ├── package.json                # React 18, Vite 6, Tailwind 3, React Flow 12, TanStack Query 5
+    ├── package.json                # React 18, Vite 6, Tailwind 3, React Flow 12, TanStack Query 5, Zustand 5
     ├── tailwind.config.js          # audit-ledger tokens
     ├── vite.config.ts              # dev/preview proxy with Origin stripping
     ├── index.html
     └── src/
-        ├── main.tsx                # fonts (Inter, JetBrains Mono, Newsreader), QueryClient
+        ├── main.tsx                # fonts (Inter, JetBrains Mono, Newsreader), QueryClient, initAuth
         ├── App.tsx                 # routes + auth guards
         ├── index.css               # flat panel/control primitives, focus ring, React Flow overrides
-        ├── lib/                    # api client, auth, shell context, graphLayout, presentation, types
+        ├── lib/                    # api client, Zustand auth store, shell/workspace store,
+        │                           #   graphLayout, presentation, types
         ├── components/             # AppShell, AuthLayout, FindingDetail/ListItem, PathView,
         │   ├── graph/              #   SeverityDonut, NoSnapshots, Logo, ui primitives
         │   │                       #   AccessNode/Edge, GraphInspector, GraphFindingsPanel, WhatIfPanel
@@ -568,7 +570,7 @@ rbac-graph-auditor/
 ## Limitations and notes
 
 - **Docker Compose is runtime-untested.** The Dockerfiles, `docker-compose.yml`, and `nginx.conf` are complete and statically reviewed, but the Docker daemon was unavailable during development. All verification used the local Vite + Spring Boot + PostgreSQL path.
-- **Single-bundle frontend.** Vite emits a chunk-size warning (≈ 588 kB minified / ≈ 174 kB gzip). Route-level `React.lazy` splitting (notably moving React Flow out of the landing/auth bundle) is the natural next optimization.
+- **Single-bundle frontend.** Vite emits a chunk-size warning (≈ 590 kB minified / ≈ 175 kB gzip). Route-level `React.lazy` splitting (notably moving React Flow out of the landing/auth bundle) is the natural next optimization.
 - **What-if is ephemeral.** Simulations are computed in memory and never saved; added edges are validated against existing nodes and the 8,000-edge cap, and removed edges are addressed by snapshot-scoped database id.
 - **Auth scope.** JWT is stored in `localStorage` (`rbac.auth.v1`), expires after 24 hours by default, and has no refresh-token or revocation flow. Workspace membership is modeled with a single `OWNER` role; there are no invitations or per-workspace permission tiers yet.
 - **CI is not wired up.** The Playwright E2E harness and screenshot capture scripts were run locally during development and are not part of this repository; only the 16 JUnit tests and the frontend build are reproducible from the checked-in tooling.

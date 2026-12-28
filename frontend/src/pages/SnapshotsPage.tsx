@@ -163,7 +163,7 @@ export function SnapshotsPage() {
   const [demoSnapshots, setDemoSnapshots] = useState<Snapshot[] | null>(null);
   const [copied, setCopied] = useState<'json' | 'csv' | null>(null);
 
-  // Support deep links like /app/snapshots#upload (from empty states and the top bar).
+  // Support deep links such as /app/snapshots#upload from empty states and the top bar.
   useEffect(() => {
     if (window.location.hash === '#upload') {
       window.setTimeout(() => uploadRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
@@ -220,7 +220,7 @@ export function SnapshotsPage() {
       setLabel(deriveLabel(candidate.name));
     }
     if (format === 'auto') {
-      // Keep auto-detect, which already resolves from the extension.
+      // Leave auto-detection in place; it resolves the format from the file extension.
     } else if (format !== kind) {
       setFormat('auto');
     }
@@ -269,7 +269,7 @@ export function SnapshotsPage() {
       setCopied(kind);
       window.setTimeout(() => setCopied((current) => (current === kind ? null : current)), 1800);
     } catch {
-      // Clipboard permission denied — downloading the sample still works.
+      // Clipboard access was denied; users can still download the sample file.
     }
   };
 

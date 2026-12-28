@@ -143,7 +143,7 @@ class ApiIntegrationTest {
         assertThat(resolvedCycle.at("/triggeringEdges/0/source").asText()).isEqualTo("role:staging_ops");
         assertThat(resolvedCycle.at("/triggeringEdges/0/target").asText()).isEqualTo("role:deployer");
 
-        // What-if simulation removes the deployer -> BreakGlass edge: 18 paths disappear, nothing is persisted.
+        // What-if simulation removes the deployer -> BreakGlass edge: 18 escalation paths are resolved and nothing is persisted.
         String simulateBody = "{\"removedEdgeIds\":[" + breakGlassEdgeId + "]}";
         JsonNode simulation = postJson("/api/snapshots/" + currentId + "/simulate", token, simulateBody, 200);
         assertThat(simulation.at("/baseline/criticalEscalationPaths").asInt()).isEqualTo(65);
@@ -209,7 +209,7 @@ class ApiIntegrationTest {
         assertThat(loggedIn.get("token").asText()).isNotBlank();
         assertThat(loggedIn.at("/workspaces/0/id").asText()).isEqualTo(workspaceId);
 
-        // Bean validation surfaces helpful 400s.
+        // Bean validation returns descriptive 400 responses.
         postJson("/api/auth/register", null, """
                 {"email":"not-an-email","password":"short","workspaceName":""}
                 """, 400);
@@ -255,7 +255,7 @@ class ApiIntegrationTest {
         assertThat(csvIngest.at("/snapshot/source").asText()).isEqualTo("upload_csv");
         assertThat(csvIngest.at("/summary/totalFindings").asInt()).isZero();
 
-        // Bad uploads fail with 400 and an explanatory message.
+        // Invalid uploads fail with 400 and an explanatory message.
         upload(token, workspaceId, "broken.json", "application/json", "broken", "{ definitely not json", 400);
         upload(token, workspaceId, "notes.txt", "text/plain", "notes", "hello", 400);
         upload(token, workspaceId, "small.json", "application/json", "   ", policyJson, 400);

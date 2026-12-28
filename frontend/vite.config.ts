@@ -4,9 +4,9 @@ import react from '@vitejs/plugin-react';
 const apiTarget = process.env.VITE_API_PROXY_TARGET ?? 'http://localhost:8080';
 
 /**
- * The dev/preview proxy talks to the backend server-to-server. Stripping the browser `Origin`
- * header keeps the backend's CORS allow-list out of the picture, so the UI works on any local
- * port (for example when 5173 is already taken) while still sending bearer tokens.
+ * The dev and preview proxies forward requests to the backend server-to-server. Removing the
+ * browser `Origin` header avoids CORS allow-list constraints, so the UI works on any local port
+ * (for example, when 5173 is already in use) while still sending bearer tokens.
  */
 const apiProxy: ProxyOptions = {
   target: apiTarget,

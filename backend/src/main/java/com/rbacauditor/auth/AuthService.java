@@ -86,8 +86,8 @@ public class AuthService {
     }
 
     /**
-     * Creates an isolated demo workspace (own user, workspace, membership and seeded
-     * snapshots) so concurrent visitors never share mutable state.
+     * Creates an isolated demo workspace with a dedicated user, workspace, membership,
+     * and seeded snapshots so concurrent visitors never share mutable state.
      */
     @Transactional
     public AuthResponse demo() {

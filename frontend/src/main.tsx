@@ -9,7 +9,7 @@ import '@xyflow/react/dist/style.css';
 import './index.css';
 import App from './App';
 import { ApiError } from './lib/api';
-import { AuthProvider } from './lib/auth';
+import { initAuth } from './lib/auth';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -26,6 +26,8 @@ const queryClient = new QueryClient({
   },
 });
 
+initAuth(queryClient);
+
 const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error('Root element #root was not found');
@@ -35,9 +37,7 @@ createRoot(rootElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
+        <App />
       </BrowserRouter>
     </QueryClientProvider>
   </StrictMode>,

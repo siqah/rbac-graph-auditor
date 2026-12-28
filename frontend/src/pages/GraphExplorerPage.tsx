@@ -89,7 +89,7 @@ export function GraphExplorerPage() {
   const [, setSearchParams] = useSearchParams();
   const previousSnapshotRef = useRef<string | null>(selectedSnapshot?.id ?? null);
 
-  // When the user switches snapshots, drop any selection that belonged to the old graph.
+  // Clear selections from the previous graph whenever the active snapshot changes.
   useEffect(() => {
     const current = selectedSnapshot?.id ?? null;
     const previous = previousSnapshotRef.current;
@@ -278,7 +278,7 @@ function GraphExplorer({
     queryFn: () => api.simulate(snapshot.id, { removedEdgeIds: sortedRemovedIds }),
     enabled: simActive,
   });
-  // TanStack Query v5 clears `data` when the key changes, so `simulation` always matches removedIds.
+  // TanStack Query v5 clears `data` when the key changes, so `simulation` matches the current removed edge IDs.
   const simulation = simActive ? simQuery.data : undefined;
   const simulationLoading = simActive && simQuery.isFetching;
   const simulationError =
@@ -321,7 +321,7 @@ function GraphExplorer({
     if (findingParam || nodeParam || edgeParam) setPanelTab('details');
   }, [findingParam, nodeParam, edgeParam]);
 
-  // Drop stale or no-longer-existing selections (e.g. a finding resolved by a what-if).
+  // Discard stale selections that no longer exist, such as findings resolved by a what-if simulation.
   useEffect(() => {
     if (findingParam) {
       if (simActive && !simulation) return;
@@ -536,9 +536,9 @@ function GraphExplorer({
       const isDimmed = highlight.mode !== 'none' && !isHighlighted;
       const color = isHighlighted ? highlight.color : EDGE_NORMAL;
       const markerColor = isDimmed ? EDGE_DIMMED : color;
-      // Semantic columns decide which hidden handles an edge connects: forward edges enter from
-      // the left, backward edges (e.g. policy → role) cross the gap right-to-left, and edges inside
-      // one column bow out from the right side.
+      // Semantic columns determine which hidden handles an edge connects: forward edges enter
+      // from the left, backward edges (such as policy → role) cross right-to-left, and edges
+      // within one column bow out from the right side.
       const sourceColumn = layout.columns[edge.source];
       const targetColumn = layout.columns[edge.target];
       const sameColumn = sourceColumn !== undefined && sourceColumn === targetColumn;
@@ -578,9 +578,10 @@ function GraphExplorer({
 
   /* -------------------------------- Fit view ------------------------------ */
 
-  // The pending fit timer lives in a ref and is only replaced when a new fit target is scheduled.
-  // Clearing it from the effect cleanup would let unrelated re-renders (tab switches, URL updates,
-  // StrictMode double-invocation) cancel a fit that is about to run while the key guard blocks a retry.
+  // The pending fit timer is stored in a ref and replaced only when a new fit target is scheduled.
+  // Clearing it during effect cleanup would allow unrelated re-renders (tab switches, URL updates,
+  // or StrictMode double-invocation) to cancel a fit that is about to run, while the key guard
+  // prevents rescheduling.
   useEffect(() => {
     if (!nodesInitialized) return;
     const selectionKey = selectedFinding

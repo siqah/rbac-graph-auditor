@@ -1,7 +1,7 @@
 package com.rbacauditor.graph;
 
 /**
- * Reachability score for one USER identity, computed by DFS from that identity.
+ * Reachability score for one USER identity, computed by depth-first traversal from that identity.
  */
 public record BlastRadiusEntry(
         int rank,

@@ -24,7 +24,7 @@ import java.util.Set;
  *   <li>Shortest escalation paths: O(U * (V + E)) with BFS per identity.</li>
  *   <li>Circular inheritance: O(V + E) using Tarjan's strongly connected components.</li>
  *   <li>Blast radius: O(U * (V + E)) using iterative DFS reachability per identity.</li>
- *   <li>Shadow admins: threshold rule evaluated on DFS reachability + BFS reconstruction.</li>
+ *   <li>Shadow admins: threshold rule evaluated over DFS reachability with BFS path reconstruction.</li>
  * </ul>
  */
 @Component
@@ -43,7 +43,7 @@ public class GraphAnalyzer {
 
         List<FindingDraft> findings = new ArrayList<>();
 
-        // 1 + 3. BFS from every identity: shortest escalation proofs and reusable shortest-path trees.
+        // BFS from every identity: shortest escalation proofs and reusable shortest-path trees.
         Map<String, BfsResult> shortestPathTrees = new LinkedHashMap<>();
         for (String userId : nodeIds) {
             GraphNodeData user = nodeIndex.get(userId);
@@ -55,10 +55,10 @@ public class GraphAnalyzer {
             findings.addAll(escalationFindings(user, bfs, nodeIndex));
         }
 
-        // 2. Tarjan's SCC algorithm for circular inheritance.
+        // Tarjan's SCC algorithm: circular inheritance.
         findings.addAll(cycleFindings(nodeIds, nodeIndex, adjacency));
 
-        // 3. DFS reachability per identity -> blast radius ranking.
+        // DFS reachability per identity: blast radius ranking.
         List<UserReach> reaches = new ArrayList<>();
         for (String userId : nodeIds) {
             GraphNodeData user = nodeIndex.get(userId);
@@ -89,7 +89,7 @@ public class GraphAnalyzer {
             ));
         }
 
-        // 3b. Shadow admins: identities whose blast radius covers a dominant share of critical resources.
+        // Shadow admins: identities whose blast radius covers a dominant share of critical resources.
         findings.addAll(shadowAdminFindings(nodeIndex, reaches, shortestPathTrees));
 
         return new AnalysisResult(List.copyOf(findings), List.copyOf(blastRadius), AnalysisSummary.of(graph, findings));
@@ -411,7 +411,7 @@ public class GraphAnalyzer {
         while (!stack.isEmpty()) {
             String current = stack.pop();
             List<GraphEdgeData> edges = adjacency.getOrDefault(current, List.of());
-            // Push in reverse so DFS visits neighbors in deterministic sorted order.
+            // Push neighbors in reverse so DFS visits them in deterministic sorted order.
             for (int i = edges.size() - 1; i >= 0; i--) {
                 String next = edges.get(i).target();
                 if (nodeIndex.containsKey(next) && visited.add(next)) {

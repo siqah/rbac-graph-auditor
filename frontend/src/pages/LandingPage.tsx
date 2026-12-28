@@ -105,7 +105,7 @@ const STACK: Array<{ layer: string; tech: string; copy: string }> = [
   },
   {
     layer: 'Interface',
-    tech: 'React 18 · React Flow · TanStack Query',
+    tech: 'React 18 · React Flow · TanStack Query · Zustand',
     copy: 'Layered graph explorer with click-to-highlight proofs, what-if edge removal and snapshot diffs.',
   },
 ];

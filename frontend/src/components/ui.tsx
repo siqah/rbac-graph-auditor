@@ -115,7 +115,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
 });
 
 /* -------------------------------------------------------------------------- */
-/* Tags & badges — flat, typographic, no decorative icons                     */
+/* Tags and badges: flat, typographic, without decorative icons               */
 /* -------------------------------------------------------------------------- */
 
 export function SeverityBadge({
