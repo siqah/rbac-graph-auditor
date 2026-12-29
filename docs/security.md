@@ -11,6 +11,15 @@
 - **No default user:** `UserDetailsServiceAutoConfiguration` is excluded so Spring Security never generates or logs a default password at startup. CSRF, form login, HTTP Basic, and server sessions are disabled; state-changing cookie requests rely on `SameSite=Strict` and an explicit CORS allow-list with credentials enabled.
 - **Browser storage:** no auth token is stored in `localStorage` or `sessionStorage`. The React client uses `credentials: 'include'`, removes the legacy `rbac.auth.v1` key during initialization, and retries a non-auth request once through `/api/auth/refresh` on `401` (single-flight refresh prevents consuming a rotating token twice). Only the per-workspace selected snapshot id is kept in `localStorage` (`rbac.snapshot.v1.<workspaceId>`).
 
+## Roles and authorization
+
+- **Workspace roles:** membership carries one of `OWNER`, `EDITOR`, or `VIEWER`. `V5__workspace_roles.sql` migrated legacy `ADMIN`/`ANALYST` rows to `EDITOR` and added a `CHECK` constraint limiting roles to the three supported values. `WorkspaceAccessService` enforces the hierarchy server-side on every request:
+  - `VIEWER` can read snapshots, graphs, analyses, drift reports, simulations, audit logs, and evidence reports/CSV.
+  - `EDITOR` can additionally upload snapshots, seed the demo dataset, and register, sync, or delete connectors.
+  - `OWNER` can additionally list members and add, re-role, or remove them.
+- **Authorization boundary:** workspace-scoped resources resolve through `WorkspaceAccessService`. Unknown resources and resources in another tenant return `404` so existence is not leaked; a member lacking the required role receives `403` with a specific message (`You need editor or owner access to perform this action.` or `Only workspace owners can manage members.`). Viewer upload, demo, connector-write, and member-management attempts are rejected before any data is touched.
+- **Member changes:** owners can add only existing registered accounts by email (unknown email returns `404`, duplicate membership `409`). The last remaining owner can be neither demoted nor removed (`409`). Changes apply on subsequent requests, and a member who demotes or removes themselves immediately loses access; `member.added`, `member.role_changed`, and `member.removed` are audited. Member listings expose registered email addresses and display names to all workspace members by design.
+
 ## Rate limiting and demo guard
 
 - **Sliding-window limiter:** an in-memory servlet filter runs before Spring Security for `POST /api/auth/login` (default 20 per 5 minutes), `POST /api/auth/register` (10 per 10 minutes), and demo routes (`POST /api/auth/demo`, `POST /api/workspaces/{id}/snapshots/demo`, `/api/demo/**`; 10 per 10 minutes). Exceeded limits return `429 Too Many Requests` with a `Retry-After` header and the standard JSON error body. Limits are configurable through `APP_RATE_LIMIT_*`.
@@ -30,13 +39,19 @@
 - **Key management:** the key is read from `APP_ENCRYPTION_KEY` as a base64-encoded 32-byte value (preferred) or 64-character hex. The development default in `application.yml` and `.env.example` is public and rejected by the `prod` profile at startup. Treat the key like any other production secret; rotating it currently requires re-encrypting stored rows, as ciphertext is not automatically re-wrapped.
 - **Write-only through the API:** connector responses return only `summary` (for AWS IAM, the region; for GitHub, the organization and non-default base URL) alongside ids and sync metadata. Credentials are never returned, logged, or echoed in errors. Provider errors are mapped to `502` with status/error-code context only.
 - **Least privilege:** configure read-only provider credentials scoped to the audited account or organization. AWS IAM requires read access to users, groups, roles, policies, and policy versions; GitHub requires read access to organization members, teams, and repositories.
-- **Sync isolation:** remote provider calls run outside database transactions. A failed sync returns `502`/`400` and leaves the connector's `lastSyncedAt`/`lastSnapshotId` and existing snapshots untouched. Sync and delete resolve the connector through `WorkspaceAccessService` and return `404` for connectors in another tenant; deleting a connector keeps snapshots it already produced.
+- **Sync isolation:** remote provider calls run outside database transactions. A failed sync returns `502`/`400` and leaves the connector's `lastSyncedAt`/`lastSnapshotId` and existing snapshots untouched. Create, sync, and delete require `EDITOR` or `OWNER` through `WorkspaceAccessService` and return `404` for connectors in another tenant (or `403` for a viewer in the same workspace); deleting a connector keeps snapshots it already produced.
+- **Scheduled pulls:** `ConnectorSyncScheduler` runs in-process on a fixed delay (`APP_CONNECTOR_SYNC_INTERVAL`, default `15m`) after `APP_CONNECTOR_SYNC_INITIAL_DELAY` (default `1m`). Scheduled syncs share the manual pipeline, including drift comparison, `WARN` logs for new `CRITICAL` findings, and audit entries (`connector.synced`, `connector.sync_failed`, `drift.critical_findings`). Each connector is isolated so a bad credential or provider outage never blocks other connectors, and no provider call holds a database transaction. The scheduler is per backend instance; running multiple replicas would schedule duplicate pulls unless one replica disables it with `APP_SCHEDULER_ENABLED=false`.
 
 ## Tenant isolation
 
-- Every workspace, snapshot, drift, simulation, and connector request resolves through `WorkspaceAccessService`, which verifies membership and returns `404` for missing or foreign resources. Connector names are unique per workspace only; the same name may exist in another tenant.
+- Every workspace, snapshot, drift, simulation, connector, member, audit, and evidence request resolves through `WorkspaceAccessService`, which verifies membership and role and returns `404` for missing or foreign resources. Connector names are unique per workspace only; the same name may exist in another tenant.
 - Demo login (`POST /api/auth/demo`) creates a dedicated user, workspace, membership, and seeded snapshots per call; concurrent demo sessions never share mutable data.
-- Integration tests exercise cross-tenant access to confirm it is rejected.
+- Integration tests exercise cross-tenant access and role restrictions to confirm they are enforced.
+
+## Audit log and evidence exports
+
+- **Append-only audit log:** `audit_logs` (`V4__audit_logs.sql`) records workspace creation, snapshot ingests, demo loads, connector lifecycle and sync outcomes (with `trigger` metadata), critical drift findings, member changes, and evidence CSV exports. Entries are only inserted and read; there are no update or delete endpoints. Every workspace member can read the newest entries (`limit` 1–200, default 50); summaries are capped at 500 characters and `drift.critical_findings` stores at most 25 finding details per entry. Automated scheduler entries use the `system` actor label.
+- **Evidence access:** `GET /api/snapshots/{id}/evidence` and `GET /api/snapshots/{id}/evidence.csv` resolve snapshot ownership through `WorkspaceAccessService` and are available to every workspace member, including read-only viewers. JSON evidence reads are not audited; every CSV export records `evidence.exported` with format, snapshot label, finding count, row count, and filename. CSV responses are served as `text/csv; charset=UTF-8` attachments with one row per finding, so exported labels and descriptions should be handled according to the workspace's data classification.
 
 ## Request and upload protections
 
@@ -47,11 +62,12 @@
 
 ## Scope and operational notes
 
-- **Workspace roles:** membership is currently modeled with a single `OWNER` role; invitations and per-workspace permission tiers are not implemented.
-- **Connector sync is manual:** connectors pull on demand through `POST /api/connectors/{id}/sync`; there is no background scheduler or drift notification yet.
+- **Workspace roles and invitations:** roles are `OWNER`, `EDITOR`, and `VIEWER`; there is no email invitation flow. Owners add existing registered accounts by email, and the last owner is protected from demotion or removal.
+- **Scheduled syncs are in-process:** the scheduler runs per backend instance on a fixed delay and records drift plus audit entries, but there is no distributed lock, backoff, or external alerting integration yet. Disable it on additional replicas or replace it with an external scheduler calling `POST /api/connectors/{id}/sync`.
+- **Audit retention:** `audit_logs` grows without an automatic retention policy or tamper-evident hash chain; archive or ship entries to a SIEM if long-term retention is required.
 - **Encryption key rotation:** stored connector ciphertexts are bound to the current `APP_ENCRYPTION_KEY`; rotating the key requires decrypting and re-encrypting existing rows (a corrupted or undecryptable row is omitted from list summaries rather than failing the whole listing).
 - **What-if is ephemeral:** simulations are never persisted. Removed edges are addressed by snapshot-scoped database id, and added edges are validated against existing nodes and the 8,000-edge cap.
 - **Ingest caps are intentional:** 5 MB, 2,000 nodes, and 8,000 edges keep synchronous analysis comfortably sub-second and bound resource use.
-- **Frontend bundle:** Vite emits a single bundle (approximately 610 kB minified, 180 kB gzipped); route-level code splitting is the natural next optimization.
+- **Frontend bundle:** Vite emits a single bundle (approximately 655 kB minified, 189 kB gzipped); route-level code splitting is the natural next optimization.
 - **Demo labels:** snapshot labels are generated from the current UTC date (`prod-YYYY-MM-DD (baseline)` / `prod-YYYY-MM-DD (post-change)`), so they advance with the calendar.
 - **Local defaults:** database credentials, the placeholder dev JWT secret, the dev connector encryption key, and open demo creation are intended for local evaluation only. The `prod` profile refuses to start with those values; use strong secrets, HTTPS, and keep nginx security headers enabled before exposing an instance publicly.

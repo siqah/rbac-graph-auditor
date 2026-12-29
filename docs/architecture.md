@@ -7,9 +7,9 @@
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │ Browser (React 18 + Vite + Tailwind)                                         │
-│  Landing · Auth · Overview · Graph Explorer (@xyflow/react) · Findings ·     │
-│  Drift · Snapshots · Connectors   TanStack Query · Zustand · React Router ·  │
-│                           session in HttpOnly cookies (no token in localStorage) │
+│  Landing · Auth · Overview · Graph Explorer · Findings · Drift · Snapshots · │
+│  Connectors · Evidence pack · Audit log · Team                               │
+│  TanStack Query · Zustand · React Router · HttpOnly session cookies          │
 └───────────────────────────────┬──────────────────────────────────────────────┘
                                 │  /api/*  (HttpOnly cookie; Bearer fallback)
              ┌──────────────────┴───────────────────┐
@@ -32,20 +32,24 @@
 │  RefreshTokenService  │   └─ PolicyGraphAssembler                            │
 │  AuthCookieService    ├─ GraphAnalyzer (pure Java: BFS / Tarjan / DFS)       │
 │                       ├─ SimulationService (ephemeral what-if)               │
-│                       └─ WorkspaceAccessService (tenant choke point)         │
+│                       └─ WorkspaceAccessService (tenant + role choke point)  │
 │                                                                              │
 │  ConnectorController ─ ConnectorService ─ SnapshotConnector plugins          │
-│                         ├─ AwsIamConnector (AWS SDK v2)                      │
-│                         ├─ GitHubOrgConnector (RestClient)                    │
-│                         └─ EncryptionService (AES-256-GCM, APP_ENCRYPTION_KEY)│
+│  ConnectorSyncScheduler  ├─ AwsIamConnector (AWS SDK v2)                     │
+│  (@Scheduled pulls,      ├─ GitHubOrgConnector (RestClient)                  │
+│   drift + audit)         └─ EncryptionService (AES-256-GCM)                  │
+│                                                                              │
+│  WorkspaceMemberController ─ WorkspaceMemberService (OWNER-only mutations)   │
+│  AuditLogController ─ AuditLogService (append-only workspace ledger)         │
+│  EvidenceController ─ EvidenceService (printable report + CSV export)        │
 └───────────────────────────────┬──────────────────────────────────────────────┘
                                 │  JPA / Hibernate (ddl-auto=validate)
 ┌───────────────────────────────▼──────────────────────────────────────────────┐
-│ PostgreSQL 16 (Flyway V1__init.sql, V2__refresh_tokens.sql,                  │
-│                V3__connector_configs.sql)                                    │
-│  app_users · workspaces · workspace_members · snapshots · graph_nodes ·      │
-│  graph_edges · findings (proof path JSONB) · refresh_tokens (hashed) ·       │
-│  connector_configs (encrypted settings, last-sync metadata)                  │
+│ PostgreSQL 16 (Flyway V1__init.sql … V5__workspace_roles.sql)                │
+│  app_users · workspaces · workspace_members (OWNER/EDITOR/VIEWER) ·          │
+│  snapshots · graph_nodes · graph_edges · findings (proof path JSONB) ·       │
+│  refresh_tokens (hashed) · connector_configs (encrypted settings,            │
+│  last-sync metadata) · audit_logs (append-only workspace ledger)             │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -53,10 +57,12 @@
 
 - **Deterministic by construction.** Nodes are indexed in `externalId` order and edges are sorted by `(source, target, edgeType)`; finding keys are content hashes, not database ids. Shuffling the input order produces identical findings, paths, and blast-radius rankings.
 - **Proof, not scores.** Every finding carries its ordered proof path (nodes and edges), which the UI renders step by step.
-- **Cookie-backed sessions.** Access JWTs are short-lived `HttpOnly` cookies validated in memory on every request; rotating refresh tokens are stored only as SHA-256 hashes in `refresh_tokens` and revoked on rotation or logout. Every request re-checks workspace membership.
+- **Cookie-backed sessions and server-side roles.** Access JWTs are short-lived `HttpOnly` cookies validated in memory on every request; rotating refresh tokens are stored only as SHA-256 hashes in `refresh_tokens` and revoked on rotation or logout. Every request re-checks workspace membership and role: `VIEWER` is read-only, `EDITOR` adds snapshot, demo, and connector writes, and `OWNER` additionally manages members.
 - **Ephemeral what-if.** Simulations load the snapshot graph, modify edges in memory, re-run the full analyzer, and persist nothing.
-- **Pluggable connectors, one pipeline.** Provider plugins implement `SnapshotConnector` (`type`, `validate`, `fetchSnapshot`, `publicSummary`) and emit a provider-neutral `GraphPayload`. `ConnectorService` decrypts settings at the last moment, calls the provider outside any database transaction, and persists the result through `SnapshotService.createSnapshot`; connector snapshots are indistinguishable from uploads once stored.
-- **Clear client state boundaries.** Zustand manages client state: `useAuthStore` holds the session and workspace membership in memory (no auth tokens are persisted; the browser sends HttpOnly cookies, and the legacy `rbac.auth.v1` key is removed on init), while `useShellStore` holds the per-workspace active snapshot selection (persisted to `rbac.snapshot.v1.<workspaceId>`). On startup, `initAuth(queryClient)` loads public auth config and restores the session through `GET /api/auth/me`; the API client retries one `401` via `POST /api/auth/refresh` with single-flight refresh handling and clears cached server data whenever the session changes or a request fails authentication. TanStack Query owns server data, React Router owns URL state, and component-local `useState` is limited to transient UI; no React context providers are used.
+- **Pluggable connectors, one pipeline.** Provider plugins implement `SnapshotConnector` (`type`, `validate`, `fetchSnapshot`, `publicSummary`) and emit a provider-neutral `GraphPayload`. `ConnectorService` decrypts settings at the last moment, calls the provider outside any database transaction, and persists the result through `SnapshotService.createSnapshot`; connector snapshots are indistinguishable from uploads once stored. Manual and scheduled syncs share this pipeline.
+- **Scheduled drift and an append-only ledger.** A `@Scheduled` job pulls every connector, compares each new snapshot with the connector's previous one through `DriftService`, logs new `CRITICAL` findings at `WARN`, and records the outcome in `audit_logs` alongside workspace, snapshot, member, and evidence events.
+- **Printable, exportable evidence.** Any snapshot's analysis is composed with workspace, actor, and generation metadata for an evidence pack that renders as a print view or streams as deterministic UTF-8 CSV with full proof paths.
+- **Clear client state boundaries.** Zustand manages client state: `useAuthStore` holds the session and workspace membership in memory (no auth tokens are persisted; the browser sends HttpOnly cookies, and the legacy `rbac.auth.v1` key is removed on init), while `useShellStore` holds the per-workspace active snapshot selection (persisted to `rbac.snapshot.v1.<workspaceId>`). On startup, `initAuth(queryClient)` loads public auth config and restores the session through `GET /api/auth/me`; the API client retries one `401` via `POST /api/auth/refresh` with single-flight refresh handling (including for CSV blob downloads) and clears cached server data whenever the session changes or a request fails authentication. TanStack Query owns server data, React Router owns URL state, and component-local `useState` is limited to transient UI; no React context providers are used. Role-aware navigation and controls read `workspace.role` through `frontend/src/lib/permissions.ts`.
 
 ## Connector pipeline
 
@@ -66,7 +72,16 @@ Connectors pull live access data into the same graph model used by uploads:
 - **AWS IAM (`AWS_IAM`):** `AwsIamConnector` uses AWS SDK v2 (`IamClient`, created through the injectable `IamClientFactory`) to read users, groups, roles, managed and inline policies, and role trust policies. Users map to groups (`MEMBER_OF`), identities and roles to policies (`GRANTS`), policies to resources (`CAN_READ` / `CAN_WRITE` / `CAN_ADMIN`), and same-account IAM trust principals to roles (`ASSUMES`). Unreadable managed policies are classified by name with a warning; wildcard admin statements become `CRITICAL`.
 - **GitHub organization (`GITHUB_ORG`):** `GitHubOrgConnector` calls the GitHub REST API through `RestClient` with pagination (max 20 pages per collection), mapping members to users, teams to groups, owners to a critical organization-owners role, and repositories to resources with permissions translated from repository permission levels. A custom `baseUrl` supports GitHub Enterprise Server.
 - **Storage and execution:** `connector_configs` stores workspace id, case-insensitive-unique name, type, one AES-256-GCM ciphertext (`v1:<base64(iv||ciphertext||tag)>`), and last-sync metadata (`last_snapshot_id` references `snapshots` with `ON DELETE SET NULL`). Sync runs the remote fetch outside a transaction, then assembles the payload with `PolicyGraphAssembler` and writes a normal snapshot; provider failures return `502` without mutating connector or snapshot state. Deleting a connector leaves snapshots intact.
+- **Scheduling and drift:** `ConnectorSyncScheduler` runs on a fixed delay (`APP_CONNECTOR_SYNC_INTERVAL`, default `15m`) after an initial delay (`APP_CONNECTOR_SYNC_INITIAL_DELAY`, default `1m`); `APP_SCHEDULER_ENABLED=false` turns background pulls off. Manual and scheduled syncs share `ConnectorService`'s pipeline with per-connector striped locks, compare the new snapshot against the connector's previous `lastSnapshotId`, and return a nullable `drift` summary. Every new `CRITICAL` finding is logged at `WARN` and summarized in a `drift.critical_findings` audit entry (up to 25 findings in metadata); each sync records `connector.synced` (with `trigger` `manual` or `scheduled`) and failures record `connector.sync_failed`. Scheduler failures are isolated per connector.
 - **Secrets:** only safe summary fields (region; organization and non-default base URL) leave the API. Key validation is fail-fast in the `prod` profile.
+
+## Workspace roles, audit log, and evidence pack
+
+- **Roles:** `MemberRole` (`OWNER > EDITOR > VIEWER`) is enforced server-side through `WorkspaceAccessService`. Viewers can read snapshots, analyses, drift, simulations, audit entries, and evidence; editors add snapshot uploads, demo seeding, and connector lifecycle operations; owners additionally manage members. `V5__workspace_roles.sql` migrated legacy `ADMIN`/`ANALYST` memberships to `EDITOR` and added a database `CHECK` constraint limiting roles to `OWNER`, `EDITOR`, and `VIEWER`. Non-members and foreign resources return `404`; members lacking permission return `403`.
+- **Member management:** `WorkspaceMemberService` lists members in join order and, for owners, adds existing registered users by email, changes roles, and removes members. The last remaining owner can be neither demoted nor removed (`409`), and every effective mutation records `member.added`, `member.role_changed`, or `member.removed`.
+- **Audit ledger:** `audit_logs` (`V4__audit_logs.sql`) is append-only and records workspace creation, snapshot ingests, demo loads, connector lifecycle and sync outcomes, critical drift summaries, member changes, and evidence CSV exports. `AuditLogController` exposes the newest `limit` entries per workspace (default 50, max 200) with actor label, summary, and structured metadata; scheduled entries use the `system` actor label.
+- **Evidence pack:** `EvidenceService` composes the snapshot analysis with workspace, actor, and generation metadata for the printable evidence view, and emits a UTF-8 CSV (`evidence-<slug>-<id8>.csv`) with one row per finding, `path_nodes`, and `proof_path` hops in `source (label) -[EDGE]-> target (label)` form joined by `; `. JSON reads never audit; CSV exports record `evidence.exported` with format, snapshot label, finding count, row count, and filename.
+- **Frontend governance UI:** the shell adds a Governance section (Evidence pack `/app/evidence`, Audit log `/app/audit`, Team `/app/team`) and uses `ROLE_META` from `frontend/src/lib/permissions.ts` to gate controls and show role badges. Team manages members with native controls and refreshes the session after mutations; Evidence renders a print stylesheet (`@media print`) for the active snapshot and downloads CSV through a cookie-authenticated blob request; Connectors surfaces per-sync drift summaries; Snapshots links each row to its evidence pack.
 
 ## Analysis model
 
@@ -125,16 +140,18 @@ rbac-graph-auditor/
 │   │   ├── drift/                # Snapshot diff and triggering-edge attribution
 │   │   ├── simulate/             # In-memory what-if analysis
 │   │   ├── snapshot/             # Snapshot and finding persistence plus API
-│   │   ├── connector/            # SnapshotConnector SPI, AWS IAM and GitHub plugins, connector API
-│   │   ├── auth/, workspace/, config/, common/   # Auth, tenant checks, EncryptionService, errors
+│   │   ├── connector/            # SnapshotConnector SPI, AWS IAM and GitHub plugins, scheduler, connector API
+│   │   ├── audit/                # Append-only audit log entity, service, and API
+│   │   ├── evidence/             # Printable evidence report and CSV export
+│   │   ├── auth/, workspace/, config/, common/   # Auth, tenant/role checks, member management, EncryptionService, errors
 │   │   └── demo/                 # Deterministic demo dataset
-│   ├── src/main/resources/       # application.yml and Flyway migrations (V1–V3)
+│   ├── src/main/resources/       # application.yml and Flyway migrations (V1–V5)
 │   └── src/test/                 # Unit and integration tests
 ├── frontend/                     # React 18 + TypeScript + React Flow + Tailwind UI
 │   └── src/
-│       ├── pages/                # Landing, auth, overview, graph explorer, findings, drift, snapshots, connectors
+│       ├── pages/                # Landing, auth, overview, graph explorer, findings, drift, snapshots, connectors, evidence, audit, team
 │       ├── components/           # Shell, graph nodes/edges/inspector, proof view, UI primitives
-│       └── lib/                  # API client, Zustand stores, graph layout, presentation, connector validation
+│       └── lib/                  # API client, Zustand stores, graph layout, presentation, permissions, connector validation
 ├── docs/screenshots/             # Desktop and mobile captures
 ├── docker-compose.yml            # PostgreSQL, backend, and nginx frontend
 ├── Makefile

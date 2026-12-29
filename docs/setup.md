@@ -17,7 +17,7 @@
    psql -U postgres -c "CREATE DATABASE rbac_auditor OWNER rbac;"
    ```
 
-   Flyway applies `V1__init.sql`, `V2__refresh_tokens.sql`, and `V3__connector_configs.sql` from `backend/src/main/resources/db/migration` automatically on startup. To drop and recreate the schema, run `make reset-db` (connects as the `app` superuser by default; override `PGUSER`, `PGHOST`, or `PGDATABASE`).
+   Flyway applies `V1__init.sql` through `V5__workspace_roles.sql` (adding `refresh_tokens`, `connector_configs`, `audit_logs`, and workspace roles) from `backend/src/main/resources/db/migration` automatically on startup. To drop and recreate the schema, run `make reset-db` (connects as the `app` superuser by default; override `PGUSER`, `PGHOST`, or `PGDATABASE`). Existing `ADMIN`/`ANALYST` memberships are migrated to `EDITOR` by `V5`.
 
 2. **Start the backend:**
 
@@ -26,7 +26,7 @@
    mvn spring-boot:run
    ```
 
-   The API listens on `http://localhost:8080`; health is at `http://localhost:8080/actuator/health`. Local development uses the `Secure=false` cookie flag, allows the dev JWT placeholder, enables demo mode, and uses a public development connector encryption key (`APP_ENCRYPTION_KEY`).
+   The API listens on `http://localhost:8080`; health is at `http://localhost:8080/actuator/health`. Local development uses the `Secure=false` cookie flag, allows the dev JWT placeholder, enables demo mode, uses a public development connector encryption key (`APP_ENCRYPTION_KEY`), and enables the background connector scheduler (first sweep after `1m`, then every `15m`; disable with `APP_SCHEDULER_ENABLED=false`).
 
 3. **Start the frontend** in a second terminal:
 
@@ -38,7 +38,7 @@
 
    The UI runs on `http://localhost:5173`. Vite proxies `/api` and `/actuator` to `http://localhost:8080` (override with `VITE_API_PROXY_TARGET`). If port 5173 is busy, pass `--port <n>`; the proxy strips `Origin`, so any local port works.
 
-4. Open `http://localhost:5173` and click **Launch live demo — 60 nodes**, or register a workspace and upload a JSON/CSV export. Session cookies are `HttpOnly; SameSite=Strict` and are stored by the browser, not in `localStorage`.
+4. Open `http://localhost:5173` and click **Launch live demo — 60 nodes**, or register a workspace (the creator starts as `OWNER`) and upload a JSON/CSV export. Session cookies are `HttpOnly; SameSite=Strict` and are stored by the browser, not in `localStorage`. The sidebar's **Governance** section opens the Evidence pack, Audit log, and Team pages; owners can add existing registered users with `EDITOR` or `VIEWER` roles there.
 
 ## Docker Compose
 
@@ -53,7 +53,7 @@ docker compose up --build
 | `backend` | `backend/Dockerfile` (Maven build → Temurin 21 JRE Alpine, non-root) | `${BACKEND_PORT:-8080}` | Waits for `db` healthy; `/actuator/health` healthcheck; optional `.env` forwards profile toggles |
 | `frontend` | `frontend/Dockerfile` (Node 22 build → nginx 1.27 Alpine) | `${FRONTEND_PORT:-3000}` | Waits for `backend` healthy; serves the SPA with security headers/CSP, proxies `/api` and `/actuator/health` to `backend:8080`, caches hashed assets, and provides SPA history fallback |
 
-Open `http://localhost:3000`. The frontend container healthcheck polls `/` via `wget`. For local Compose, the dev defaults (non-`prod` profile, demo enabled, `Secure=false` cookies) still apply when `.env` is absent.
+Open `http://localhost:3000`. The frontend container healthcheck polls `/` via `wget`. For local Compose, the dev defaults (non-`prod` profile, demo enabled, `Secure=false` cookies, background connector sync enabled with a `15m` interval and `1m` initial delay) still apply when `.env` is absent.
 
 ## Production profile, secrets, and TLS
 
@@ -68,7 +68,7 @@ docker compose up --build
 ```
 
 - `application-prod.yml` has no hardcoded JWT secret, database password, or connector encryption key fallback. `JWT_SECRET` missing/short/placeholder, `DB_PASSWORD` missing/shorter than 12 characters, or `APP_ENCRYPTION_KEY` missing/malformed/dev-default aborts startup before the API serves traffic.
-- Production defaults: `APP_COOKIE_SECURE=true` (`HttpOnly; Secure; SameSite=Strict` cookies), `APP_DEMO_ENABLED=false` (demo endpoints return `403`), no direct CORS origins (`APP_CORS_ORIGINS` empty for same-origin nginx traffic), and `APP_RATE_LIMIT_TRUST_FORWARDED=false`.
+- Production defaults: `APP_COOKIE_SECURE=true` (`HttpOnly; Secure; SameSite=Strict` cookies), `APP_DEMO_ENABLED=false` (demo endpoints return `403`), no direct CORS origins (`APP_CORS_ORIGINS` empty for same-origin nginx traffic), and `APP_RATE_LIMIT_TRUST_FORWARDED=false`. The background connector scheduler remains enabled unless `APP_SCHEDULER_ENABLED=false`; because it is in-process, run it on one replica or use an external scheduler that calls `POST /api/connectors/{id}/sync`.
 - **Connector credentials:** keep `APP_ENCRYPTION_KEY` stable across restarts and back it up with the database; connector ciphertexts cannot be decrypted with a different key. `docker-compose.yml` passes the public development key when `APP_ENCRYPTION_KEY` is unset so local Compose works out of the box; the `prod` profile rejects that key.
 - **TLS:** terminate HTTPS at an edge proxy (Caddy, Certbot + nginx, Traefik, or a cloud load balancer) and proxy to the frontend container's HTTP port; set HSTS at the edge. `frontend/nginx.conf` includes a commented TLS server block if you terminate TLS in the container instead, and `.env.example` includes a Caddy example. Expose only the proxy, not the backend port; optionally set `APP_RATE_LIMIT_TRUST_FORWARDED=true` only when the proxy overwrites `X-Forwarded-For`/`X-Real-IP`.
 - **Security headers:** nginx sends `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy`, and a strict `Content-Security-Policy` on all responses, including cached assets.
@@ -114,6 +114,9 @@ Local defaults are documented in [`.env.example`](../.env.example); the `prod` p
 | `APP_RATE_LIMIT_LOGIN` / `APP_RATE_LIMIT_LOGIN_WINDOW` | `20` / `5m` | Backend | Login limit per client IP |
 | `APP_RATE_LIMIT_REGISTER` / `APP_RATE_LIMIT_REGISTER_WINDOW` | `10` / `10m` | Backend | Registration limit per client IP |
 | `APP_RATE_LIMIT_DEMO` / `APP_RATE_LIMIT_DEMO_WINDOW` | `10` / `10m` | Backend | Demo route limit per client IP |
+| `APP_SCHEDULER_ENABLED` | `true` | Backend | Enables the in-process background connector sync job; set `false` to rely on manual syncs or an external scheduler |
+| `APP_CONNECTOR_SYNC_INTERVAL` | `15m` | Backend | Fixed delay between scheduled connector sweeps (initial delay applies before the first run) |
+| `APP_CONNECTOR_SYNC_INITIAL_DELAY` | `1m` | Backend | Delay before the first scheduled connector sweep after startup |
 | `APP_CORS_ORIGINS` | localhost origins (`empty` in `prod`) | Backend | Comma-separated origins allowed to make credentialed cross-origin calls |
 | `VITE_API_PROXY_TARGET` | `http://localhost:8080` | Frontend dev/preview | Backend target for the Vite proxy |
 | `PGHOST` / `PGUSER` / `PGDATABASE` | `localhost` / `app` / `rbac_auditor` | `make reset-db` | Local `psql` connection |
@@ -126,7 +129,7 @@ Local defaults are documented in [`.env.example`](../.env.example); the `prod` p
 cd backend && ../mvnw test    # or: mvn test / make test
 ```
 
-The suite contains 40 tests across 13 classes, all passing on H2 in-memory in PostgreSQL compatibility mode (`application-test.yml`: Hibernate `create-drop`, Flyway disabled):
+The suite contains 44 tests across 16 classes, all passing on H2 in-memory in PostgreSQL compatibility mode (`application-test.yml`: Hibernate `create-drop`, Flyway disabled, scheduler disabled except where a test overrides it with long delays and invokes the job directly):
 
 | Test class | Tests | Coverage |
 |---|---|---|
@@ -140,6 +143,9 @@ The suite contains 40 tests across 13 classes, all passing on H2 in-memory in Po
 | `ApiIntegrationTest` | 2 | Demo analysis, drift, simulation, and cross-tenant isolation; registration, login, JSON/CSV upload, and demo seeding using session cookies |
 | `AuthCookieIntegrationTest` | 2 | Cookie flags/paths/TTLs, token-free auth bodies, refresh rotation and replay rejection, logout revocation and cookie clearing |
 | `ConnectorIntegrationTest` | 1 | Full connector lifecycle: validation, encrypted storage, duplicate 409, tenant-scoped listings/sync/delete 404s, mocked IAM sync through snapshot/analysis endpoints, 502 failure isolation, delete keeping snapshots |
+| `ConnectorSchedulerIntegrationTest` | 2 | Scheduled sweep creates snapshots, compares drift against the previous connector snapshot, logs and audits new CRITICAL findings as `system`, isolates a failing connector (`connector.sync_failed`), manual syncs share drift/audit with the user actor; audit endpoint enforces membership, validates `limit`, returns newest-first entries |
+| `WorkspaceRolesIntegrationTest` | 1 | Member add/update/remove rules and error statuses (`400`/`403`/`404`/`409`), last-owner protection, VIEWER read/simulate with write denial, EDITOR snapshot/demo/connector writes with member-management denial, OWNER member management, cross-tenant `404`s |
+| `EvidenceIntegrationTest` | 1 | JSON evidence report metadata and viewer access, tenant isolation, CSV filename/headers/quoting/one row per finding/proof paths, zero-finding header-only CSV, CSV audit entry with JSON reads unaudited |
 | `RateLimitAndDemoGateIntegrationTest` | 2 | Per-IP `429` with `Retry-After` on login/register/demo, independent client windows, `403` demo gate and workspace demo seeding block |
 | `SecretsValidationTest` | 5 | Strong JWT secret rejects missing/short/placeholder values; dev placeholder still works locally; `DB_PASSWORD` minimum length; encryption key rejects missing/malformed/dev-default values |
 | `ProductionProfileIntegrationTest` | 1 | Boots with `prod` profile and env secrets; verifies secure cookies, demo disabled, strong JWT signing |
@@ -152,8 +158,8 @@ npm run typecheck             # tsc --noEmit
 npm run build                 # tsc --noEmit && vite build
 ```
 
-The production build succeeds and emits a chunk-size advisory for the single bundle (approximately 610 kB minified / 180 kB gzipped).
+The production build succeeds and emits a chunk-size advisory for the single bundle (approximately 655 kB minified / 189 kB gzipped).
 
 ### Browser verification
 
-Run the UI against the local stack to verify registration/login (cookies set by the API, no `rbac.auth.v1` local storage entry), demo launch, overview metrics, graph highlighting and what-if flows, findings filters, snapshot drift, JSON/CSV uploads, connector registration/validation/delete flows (and sync when provider credentials are available), and responsive layouts. When demo mode is disabled, landing/login/register/empty-state demo actions are hidden and the API returns `403` for direct demo requests.
+Run the UI against the local stack to verify registration/login (cookies set by the API, no `rbac.auth.v1` local storage entry), demo launch, overview metrics, graph highlighting and what-if flows, findings filters, snapshot drift, JSON/CSV uploads, connector registration/validation/delete flows (and sync when provider credentials are available), and responsive layouts. For Phase 3 governance, also verify the Team page (owner adds an existing registered account, changes roles, removes a member, last-owner guard), viewer read-only UI state (hidden upload/demo/connector/member controls plus read-only notices), the Audit log page (events from ingests, syncs, member changes, and CSV exports; limit selector; JSON metadata), the Evidence pack page (active snapshot metadata, findings with proof paths, blast radius, Print view, CSV download with audit link, and print preview without chrome), Connectors drift summaries after a second sync, and snapshot-row Evidence links. When demo mode is disabled, landing/login/register/empty-state demo actions are hidden and the API returns `403` for direct demo requests.

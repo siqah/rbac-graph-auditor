@@ -20,7 +20,8 @@ services:
     build:
       context: ./backend
     # Optional .env forwards profile-specific toggles (APP_COOKIE_SECURE, APP_DEMO_ENABLED,
-    # APP_RATE_LIMIT_*) without overriding production-profile defaults when unset.
+    # APP_RATE_LIMIT_*, APP_SCHEDULER_ENABLED, APP_CONNECTOR_SYNC_*) without overriding
+    # production-profile defaults when unset.
     env_file:
       - path: .env
         required: false
@@ -37,6 +38,10 @@ services:
       APP_JWT_SECRET: ${APP_JWT_SECRET:-dev-only-secret-change-me-rbac-graph-auditor-2026-please-override}
       APP_JWT_EXPIRATION_HOURS: ${APP_JWT_EXPIRATION_HOURS:-24}
       APP_REFRESH_EXPIRATION_DAYS: ${APP_REFRESH_EXPIRATION_DAYS:-7}
+      # Background connector pulls: fixed delay between runs and initial delay after startup.
+      APP_SCHEDULER_ENABLED: ${APP_SCHEDULER_ENABLED:-true}
+      APP_CONNECTOR_SYNC_INTERVAL: ${APP_CONNECTOR_SYNC_INTERVAL:-15m}
+      APP_CONNECTOR_SYNC_INITIAL_DELAY: ${APP_CONNECTOR_SYNC_INITIAL_DELAY:-1m}
       APP_CORS_ORIGINS: ${APP_CORS_ORIGINS:-}
     depends_on:
       db:

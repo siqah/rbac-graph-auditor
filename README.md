@@ -19,11 +19,18 @@ IAM and RBAC systems are directed graphs in disguise: identities inherit group m
 
 ## The approach
 
-1. **Ingest and normalize.** JSON and CSV exports, the demo dataset, and on-demand AWS IAM or GitHub organization connectors are validated and assembled into the canonical directed graph with deterministic ordering. Connector credentials are encrypted at rest with AES-256-GCM and never returned by the API.
+1. **Ingest and normalize.** JSON and CSV exports, the demo dataset, and AWS IAM or GitHub organization connectors — synced on demand or by a background schedule — are validated and assembled into the canonical directed graph with deterministic ordering. Connector credentials are encrypted at rest with AES-256-GCM and never returned by the API.
 2. **Analyze.** BFS finds shortest escalation paths, Tarjan's SCC detects circular inheritance, iterative DFS computes blast radius, and a threshold rule identifies shadow admins — all in-process, with no graph library and no LLM in the proof loop.
 3. **Prove.** Every finding carries an ordered node and edge path that can be verified hop by hop.
-4. **Compare and simulate.** Snapshot drift tracks findings by content-derived keys and attributes them to specific added or removed edges. What-if simulation re-runs the analyzer on an in-memory graph and reports exact deltas without writing to the database.
-5. **Isolate.** Workspace-scoped multi-tenancy and HttpOnly cookie sessions with rotating refresh tokens keep all data within its tenant boundary.
+4. **Compare and simulate.** Snapshot drift tracks findings by content-derived keys and attributes them to specific added or removed edges. Connector syncs automatically diff against the previous connector snapshot and log new critical findings. What-if simulation re-runs the analyzer on an in-memory graph and reports exact deltas without writing to the database.
+5. **Isolate and govern.** Workspace-scoped multi-tenancy, `OWNER` / `EDITOR` / `VIEWER` roles, HttpOnly cookie sessions with rotating refresh tokens, an append-only audit log, and printable or CSV evidence packs keep all data within its tenant boundary and reviewable.
+
+## Governance built in
+
+- **Roles enforced server-side:** `OWNER`, `EDITOR`, and `VIEWER` separate read-only review from snapshot, connector, and demo writes, while reserving member management for owners. Non-members and foreign resources receive `404`; a member lacking permission receives `403`.
+- **Scheduled pulls and drift:** connectors sync in the background on a fixed delay as well as on demand. Each sync compares against the connector's previous snapshot, logs new critical findings at `WARN`, and records drift in the workspace audit trail. A failing connector never blocks the others.
+- **Audit ledger:** workspace creation, snapshot ingests, demo loads, connector lifecycle and sync outcomes, critical drift, member changes, and evidence exports are recorded as append-only audit entries available to every workspace member.
+- **Evidence pack:** any snapshot can be rendered as a printable evidence document or exported as UTF-8 CSV — one row per finding with its proof path — for offline access reviews. CSV exports are recorded in the audit log.
 
 ## Why deterministic graph analysis instead of AI
 
