@@ -2,9 +2,13 @@
 
 [Back to README](../README.md)
 
-Base URL: `http://localhost:8080`. Login, registration, demo login, and refresh set `HttpOnly` session cookies; browser clients send them automatically with `credentials: 'include'`. Non-browser clients may send `Authorization: Bearer <access-token>` using the same access JWT. All endpoints except the public auth routes and health require a valid session.
+Base URL: `http://localhost:8080`. Login, registration, demo login, and refresh set `HttpOnly` session cookies; browser clients send them automatically with `credentials: 'include'`. Non-browser clients may send `Authorization: Bearer <access-token>` using the same access JWT. All API endpoints except the public auth routes require a valid session.
+
+Management endpoints run on a separate internal port (`http://localhost:8081`, `MANAGEMENT_PORT`): `/actuator/health`, `/actuator/info`, `/actuator/metrics`, and `/actuator/prometheus`. They are not served on the API port; nginx proxies only `/actuator/health`.
 
 Errors share a single JSON shape: `{ timestamp, status, error, message, path }`. Unknown resources and resources belonging to another tenant both return `404` to avoid leaking existence.
+
+Every API request accepts an optional `X-Request-Id` header. Valid values match `[A-Za-z0-9._:-]{1,128}` after trimming; missing or unsafe values are replaced with a generated UUID. The resolved ID is echoed in the `X-Request-Id` response header and appears as the top-level `requestId` field in structured JSON logs; workspace-scoped requests additionally log `workspaceId` after authorization.
 
 ## Roles and access rules
 
@@ -48,7 +52,7 @@ Every workspace-scoped endpoint resolves membership through the workspace access
 | `POST` | `/api/connectors` | Editor+ | Body: `{ workspaceId, name, type, config }`. Validates provider settings, encrypts them at rest, and returns `201` with the connector and its non-secret summary. Duplicate names within a workspace (case-insensitive) return `409`. |
 | `POST` | `/api/connectors/{connectorId}/sync` | Editor+ | Fetches provider access data, stores it as a new analyzed snapshot, updates `lastSyncedAt`/`lastSnapshotId`, and returns `200` with `{ connector, snapshot, warnings[], summary, drift }`. `drift` is `null` on a first sync, otherwise a `DriftSummary` against the connector's previous snapshot. Provider failures return `502`. |
 | `DELETE` | `/api/connectors/{connectorId}` | Editor+ | Deletes the connector and its encrypted configuration; snapshots it already produced remain. Returns `204`. |
-| `GET` | `/actuator/health` | Public | Returns `200` when the application and database are healthy. |
+| `GET` | `/actuator/health` | Public via nginx only | Served on the internal management port (`MANAGEMENT_PORT`, default `8081`), not the API port; returns `200` with `{"status":"UP"}` when the application and database are healthy (details hidden). nginx proxies only this actuator path. |
 
 ## Member management
 
@@ -91,6 +95,20 @@ Workspace activity is recorded in the append-only `audit_logs` table (Flyway `V4
 - **Columns:** `workspace_id, workspace_name, snapshot_id, snapshot_label, snapshot_created_at, snapshot_source, generated_at, generated_by, finding_id, finding_key, finding_type, severity, title, source_external_id, target_external_id, path_nodes, proof_path, description`.
 - **Proof paths:** `path_nodes` joins node external ids with ` -> `. `proof_path` joins hops with `; ` in the form `source (label) -[EDGE]-> target (label)`, omitting `(label)` when the label is blank or equals the external id. Rows are ordered like the findings in the report (severity, type, proof length, source, target). A snapshot with no findings produces a header-only CSV and `rowCount: 0`.
 - **Audit:** every CSV export records an `evidence.exported` entry for the snapshot with metadata `format: "csv"`, `snapshotLabel`, `findingCount`, `rowCount`, and `fileName`.
+
+## Observability endpoints
+
+These endpoints are served only on the internal management port (`http://localhost:8081`, configurable with `MANAGEMENT_PORT`). Docker Compose sets `MANAGEMENT_PORT=8081` and does not publish the port; nginx proxies only `/actuator/health`. Do not expose metrics or Prometheus publicly.
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/actuator/health` | Liveness/readiness aggregate with details hidden; returns `200` with `{"status":"UP"}` when healthy. |
+| `GET` | `/actuator/info` | Application info endpoint. |
+| `GET` | `/actuator/metrics` | Micrometer metric names (for example `jvm.memory.used`, `http.server.requests`). |
+| `GET` | `/actuator/metrics/{name}` | Dimensions and measurements for a single metric. |
+| `GET` | `/actuator/prometheus` | Prometheus text exposition (`text/plain`); every metric carries `application="rbac-graph-auditor"`. |
+
+Other actuator endpoints such as `/actuator/env` are not exposed and return `404`. Backend logs are single-line ECS JSON with top-level `requestId` (all HTTP requests) and `workspaceId` (workspace-scoped requests and scheduled connector syncs) fields; MDC values are cleared after each request or job.
 
 ## Cookies and session behavior
 

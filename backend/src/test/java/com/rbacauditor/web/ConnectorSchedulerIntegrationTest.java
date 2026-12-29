@@ -152,6 +152,17 @@ class ConnectorSchedulerIntegrationTest {
                 .contains("workspace " + ownerA.workspaceId())
                 .contains("snapshot " + newSnapshotId);
 
+        // Structured JSON logs carry the scheduled connector's workspaceId as a top-level field,
+        // without a requestId, and clear workspaceId before the scheduler summary line.
+        JsonNode scheduledCriticalLog = findLog(output, "New CRITICAL finding after scheduled sync of connector 'Good AWS'");
+        assertThat(scheduledCriticalLog.get("workspaceId").asText()).isEqualTo(ownerA.workspaceId());
+        assertThat(scheduledCriticalLog.has("requestId")).isFalse();
+        JsonNode scheduledFailureLog = findLog(output, "Scheduled connector sync failed for connector 'Broken AWS'");
+        assertThat(scheduledFailureLog.get("workspaceId").asText()).isEqualTo(ownerB.workspaceId());
+        JsonNode schedulerSummaryLog = findLog(output, "Scheduled connector sync finished");
+        assertThat(schedulerSummaryLog.has("workspaceId")).isFalse();
+        assertThat(schedulerSummaryLog.has("requestId")).isFalse();
+
         // The healthy workspace records the scheduled sync and a drift.critical_findings entry.
         JsonNode auditA = getJson(
                 "/api/workspaces/" + ownerA.workspaceId() + "/audit-logs", ownerA.token(), 200);
@@ -200,6 +211,9 @@ class ConnectorSchedulerIntegrationTest {
         String manualBaselineId = manualBaseline.at("/snapshot/id").asText();
         JsonNode manualChanged = postJson("/api/connectors/" + manualId + "/sync", ownerC.token(), null, 200);
         String manualNewSnapshotId = manualChanged.at("/snapshot/id").asText();
+        JsonNode manualCriticalLog = findLog(output, "New CRITICAL finding after manual sync of connector 'Manual AWS'");
+        assertThat(manualCriticalLog.get("workspaceId").asText()).isEqualTo(ownerC.workspaceId());
+        assertThat(manualCriticalLog.path("requestId").asText()).isNotBlank();
         assertThat(manualChanged.at("/drift/newFindingCount").asInt()).isGreaterThan(0);
         assertThat(manualChanged.at("/drift/newCriticalEscalationPathCount").asInt()).isGreaterThan(0);
         assertThat(manualChanged.at("/drift/newCriticalFindingCount").asInt()).isGreaterThan(0);
@@ -335,6 +349,19 @@ class ConnectorSchedulerIntegrationTest {
                         "accessKeyId", "AKIAEXAMPLE123",
                         "secretAccessKey", "super-secret-value"))), 201);
         return created.get("id").asText();
+    }
+
+    private JsonNode findLog(CapturedOutput output, String messageFragment) throws Exception {
+        for (String line : output.getOut().split("\\R")) {
+            if (!line.startsWith("{")) {
+                continue;
+            }
+            JsonNode node = objectMapper.readTree(line);
+            if (node.path("message").asText("").contains(messageFragment)) {
+                return node;
+            }
+        }
+        throw new AssertionError("No structured log line containing '" + messageFragment + "'");
     }
 
     private JsonNode findAudit(JsonNode entries, String action) {

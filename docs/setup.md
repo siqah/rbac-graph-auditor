@@ -26,7 +26,7 @@
    mvn spring-boot:run
    ```
 
-   The API listens on `http://localhost:8080`; health is at `http://localhost:8080/actuator/health`. Local development uses the `Secure=false` cookie flag, allows the dev JWT placeholder, enables demo mode, uses a public development connector encryption key (`APP_ENCRYPTION_KEY`), and enables the background connector scheduler (first sweep after `1m`, then every `15m`; disable with `APP_SCHEDULER_ENABLED=false`).
+   The API listens on `http://localhost:8080`. Health, metrics, and Prometheus run on the separate internal management port `http://localhost:8081` (`MANAGEMENT_PORT`): `/actuator/health`, `/actuator/info`, `/actuator/metrics`, and `/actuator/prometheus`. Actuator endpoints are not mapped on the API port, so only `/actuator/health` should be exposed through a reverse proxy. Local development uses the `Secure=false` cookie flag, allows the dev JWT placeholder, enables demo mode, uses a public development connector encryption key (`APP_ENCRYPTION_KEY`), and enables the background connector scheduler (first sweep after `1m`, then every `15m`; disable with `APP_SCHEDULER_ENABLED=false`). Console logs are single-line JSON (Elastic Common Schema) containing top-level `requestId` and `workspaceId` fields when available.
 
 3. **Start the frontend** in a second terminal:
 
@@ -36,7 +36,7 @@
    npm run dev
    ```
 
-   The UI runs on `http://localhost:5173`. Vite proxies `/api` and `/actuator` to `http://localhost:8080` (override with `VITE_API_PROXY_TARGET`). If port 5173 is busy, pass `--port <n>`; the proxy strips `Origin`, so any local port works.
+   The UI runs on `http://localhost:5173`. Vite proxies `/api` to `http://localhost:8080` (override with `VITE_API_PROXY_TARGET`) and `/actuator` to the management port `http://localhost:8081` (override with `VITE_MANAGEMENT_PROXY_TARGET`). If port 5173 is busy, pass `--port <n>`; the proxy strips `Origin`, so any local port works.
 
 4. Open `http://localhost:5173` and click **Launch live demo — 60 nodes**, or register a workspace (the creator starts as `OWNER`) and upload a JSON/CSV export. Session cookies are `HttpOnly; SameSite=Strict` and are stored by the browser, not in `localStorage`. The sidebar's **Governance** section opens the Evidence pack, Audit log, and Team pages; owners can add existing registered users with `EDITOR` or `VIEWER` roles there.
 
@@ -50,10 +50,10 @@ docker compose up --build
 | Service | Image / build | Published port | Notes |
 |---|---|---|---|
 | `db` | `postgres:16-alpine` | `${POSTGRES_PORT:-5432}` | Named volume `pgdata`, `pg_isready` healthcheck; uses `DB_PASSWORD` when set, otherwise `POSTGRES_PASSWORD` (dev default `rbac`) |
-| `backend` | `backend/Dockerfile` (Maven build → Temurin 21 JRE Alpine, non-root) | `${BACKEND_PORT:-8080}` | Waits for `db` healthy; `/actuator/health` healthcheck; optional `.env` forwards profile toggles |
-| `frontend` | `frontend/Dockerfile` (Node 22 build → nginx 1.27 Alpine) | `${FRONTEND_PORT:-3000}` | Waits for `backend` healthy; serves the SPA with security headers/CSP, proxies `/api` and `/actuator/health` to `backend:8080`, caches hashed assets, and provides SPA history fallback |
+| `backend` | `backend/Dockerfile` (Maven build → Temurin 21 JRE Alpine, non-root) | `${BACKEND_PORT:-8080}` | Waits for `db` healthy; healthcheck polls `http://localhost:8081/actuator/health` on the internal management port (`MANAGEMENT_PORT=8081`, not published); optional `.env` forwards profile toggles |
+| `frontend` | `frontend/Dockerfile` (Node 22 build → nginx 1.27 Alpine) | `${FRONTEND_PORT:-3000}` | Waits for `backend` healthy; serves the SPA with security headers/CSP, proxies `/api` to `backend:8080` and only `/actuator/health` to `backend:8081`, caches hashed assets, and provides SPA history fallback |
 
-Open `http://localhost:3000`. The frontend container healthcheck polls `/` via `wget`. For local Compose, the dev defaults (non-`prod` profile, demo enabled, `Secure=false` cookies, background connector sync enabled with a `15m` interval and `1m` initial delay) still apply when `.env` is absent.
+Open `http://localhost:3000`. The frontend container healthcheck polls `/` via `wget`. The backend's management port `8081` is reachable only inside the Compose network; do not add a host port mapping for it. Scrape `/actuator/prometheus` from a monitoring container attached to the same network. For local Compose, the dev defaults (non-`prod` profile, demo enabled, `Secure=false` cookies, background connector sync enabled with a `15m` interval and `1m` initial delay, JSON console logs) still apply when `.env` is absent.
 
 ## Production profile, secrets, and TLS
 
@@ -73,15 +73,18 @@ docker compose up --build
 - **TLS:** terminate HTTPS at an edge proxy (Caddy, Certbot + nginx, Traefik, or a cloud load balancer) and proxy to the frontend container's HTTP port; set HSTS at the edge. `frontend/nginx.conf` includes a commented TLS server block if you terminate TLS in the container instead, and `.env.example` includes a Caddy example. Expose only the proxy, not the backend port; optionally set `APP_RATE_LIMIT_TRUST_FORWARDED=true` only when the proxy overwrites `X-Forwarded-For`/`X-Real-IP`.
 - **Security headers:** nginx sends `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy`, and a strict `Content-Security-Policy` on all responses, including cached assets.
 - **Rate limiting is per-instance:** the in-memory sliding-window filter returns `429` with `Retry-After`. Use a shared store such as Redis before running multiple backend replicas.
+- **Metrics and logs:** Prometheus scrapes `/actuator/prometheus` on the internal management port (`MANAGEMENT_PORT`, default `8081`). Every metric is tagged `application="rbac-graph-auditor"`, with JVM, HTTP, and datasource metrics exported through Micrometer. Logs are single-line ECS JSON on stdout with top-level `requestId` and `workspaceId` MDC fields; override `logging.structured.format.console` if you need plain text locally. Ship logs to your aggregator from the container output and never publish the management port; nginx proxies only `/actuator/health`.
 
 ## Make targets
 
 | Target | Action |
 |---|---|
-| `make test` | Run backend JUnit tests (H2 in-memory) |
-| `make build` | Backend tests + frontend typecheck and production build |
-| `make dev-backend` | Run `mvn spring-boot:run` on `:8080` (requires local PostgreSQL) |
-| `make dev-frontend` | Run `npm run dev` on `:5173` |
+| `make test` | Run backend JUnit tests and frontend typecheck + Vitest tests |
+| `make test-backend` | Run backend JUnit tests (H2 in-memory) |
+| `make test-frontend` | Run frontend typecheck and Vitest/React Testing Library tests |
+| `make build` | Backend and frontend tests + frontend production build |
+| `make dev-backend` | Run `mvn spring-boot:run` on `:8080` with management on `:8081` (requires local PostgreSQL) |
+| `make dev-frontend` | Run `npm run dev` on `:5173` (proxies `/api` to `:8080` and `/actuator` to `:8081`) |
 | `make up` / `make down` / `make logs` | Manage the Docker Compose stack (`docker compose up --build -d`) |
 | `make reset-db` | Drop and recreate the `public` schema so Flyway re-runs on the next boot |
 
@@ -102,6 +105,8 @@ Local defaults are documented in [`.env.example`](../.env.example); the `prod` p
 | `SPRING_DATASOURCE_URL` | `jdbc:postgresql://localhost:5432/rbac_auditor` (Compose overrides host to `db`) | Backend | JDBC URL |
 | `SPRING_DATASOURCE_USERNAME` / `SPRING_DATASOURCE_PASSWORD` | `rbac` / `rbac` | Backend (non-prod) | Local database credentials |
 | `SERVER_PORT` | `8080` | Backend | API port |
+| `MANAGEMENT_PORT` | `8081` | Backend | Internal management/actuator port (Compose fixes it at `8081` and does not publish it); never expose publicly |
+| `VITE_MANAGEMENT_PROXY_TARGET` | `http://localhost:8081` | Frontend dev/preview | Management target for the Vite `/actuator` proxy |
 | `JWT_SECRET` | unset | Backend `prod` | **Required in `prod`**, minimum 32 bytes, placeholder values rejected |
 | `APP_JWT_SECRET` | development placeholder | Backend (non-prod) | Local-only HS256 signing secret (short dev values are SHA-256 expanded) |
 | `APP_ENCRYPTION_KEY` | dev-only base64 key (`ZGV2LW9ubHktY29ubmVjdG9yLWtleS0zMmJ5dGVzISE=`) | Backend | AES-256-GCM key for connector credentials; base64-encoded 32 bytes or 64-char hex. **Required and validated in `prod`**; generate with `openssl rand -base64 32` |
@@ -129,7 +134,7 @@ Local defaults are documented in [`.env.example`](../.env.example); the `prod` p
 cd backend && ../mvnw test    # or: mvn test / make test
 ```
 
-The suite contains 44 tests across 16 classes, all passing on H2 in-memory in PostgreSQL compatibility mode (`application-test.yml`: Hibernate `create-drop`, Flyway disabled, scheduler disabled except where a test overrides it with long delays and invokes the job directly):
+The suite contains 50 tests across 19 classes, all passing on H2 in-memory in PostgreSQL compatibility mode (`application-test.yml`: Hibernate `create-drop`, Flyway disabled, scheduler disabled except where a test overrides it with long delays and invokes the job directly, management port `0`):
 
 | Test class | Tests | Coverage |
 |---|---|---|
@@ -143,7 +148,10 @@ The suite contains 44 tests across 16 classes, all passing on H2 in-memory in Po
 | `ApiIntegrationTest` | 2 | Demo analysis, drift, simulation, and cross-tenant isolation; registration, login, JSON/CSV upload, and demo seeding using session cookies |
 | `AuthCookieIntegrationTest` | 2 | Cookie flags/paths/TTLs, token-free auth bodies, refresh rotation and replay rejection, logout revocation and cookie clearing |
 | `ConnectorIntegrationTest` | 1 | Full connector lifecycle: validation, encrypted storage, duplicate 409, tenant-scoped listings/sync/delete 404s, mocked IAM sync through snapshot/analysis endpoints, 502 failure isolation, delete keeping snapshots |
-| `ConnectorSchedulerIntegrationTest` | 2 | Scheduled sweep creates snapshots, compares drift against the previous connector snapshot, logs and audits new CRITICAL findings as `system`, isolates a failing connector (`connector.sync_failed`), manual syncs share drift/audit with the user actor; audit endpoint enforces membership, validates `limit`, returns newest-first entries |
+| `ConnectorSchedulerIntegrationTest` | 2 | Scheduled sweep creates snapshots, compares drift against the previous connector snapshot, logs and audits new CRITICAL findings as `system`, isolates a failing connector (`connector.sync_failed`), manual syncs share drift/audit with the user actor; structured JSON logs carry each scheduled connector's `workspaceId` (and no `requestId`), manual sync logs carry both; audit endpoint enforces membership, validates `limit`, returns newest-first entries |
+| `RequestIdFilterTest` | 3 | Preserves valid inbound `X-Request-Id`, generates a UUID when missing or unsafe (blank, whitespace, control characters, over 128 chars), echoes the header, and clears MDC even when the chain throws |
+| `ManagementEndpointsIntegrationTest` | 2 | Management port serves `/actuator/health` (`UP`), `/actuator/metrics`, and `/actuator/prometheus` with `jvm_memory_used_bytes` and `application="rbac-graph-auditor"`; unexposed endpoints return `404`; actuator paths are absent from the public API port |
+| `StructuredLoggingIntegrationTest` | 1 | Single-line ECS JSON logs expose top-level `requestId` and `workspaceId`, omit `workspaceId` on unauthenticated/workspace-free requests, sanitize unsafe inbound request IDs, and leave no MDC residue between requests |
 | `WorkspaceRolesIntegrationTest` | 1 | Member add/update/remove rules and error statuses (`400`/`403`/`404`/`409`), last-owner protection, VIEWER read/simulate with write denial, EDITOR snapshot/demo/connector writes with member-management denial, OWNER member management, cross-tenant `404`s |
 | `EvidenceIntegrationTest` | 1 | JSON evidence report metadata and viewer access, tenant isolation, CSV filename/headers/quoting/one row per finding/proof paths, zero-finding header-only CSV, CSV audit entry with JSON reads unaudited |
 | `RateLimitAndDemoGateIntegrationTest` | 2 | Per-IP `429` with `Retry-After` on login/register/demo, independent client windows, `403` demo gate and workspace demo seeding block |
@@ -154,11 +162,34 @@ The suite contains 44 tests across 16 classes, all passing on H2 in-memory in Po
 
 ```bash
 cd frontend
+npm test                      # Vitest + React Testing Library (jsdom)
+npm run test:watch            # Vitest watch mode
 npm run typecheck             # tsc --noEmit
 npm run build                 # tsc --noEmit && vite build
 ```
 
+Frontend tests live beside the code they cover (`src/**/*.test.ts[x]`) with shared setup in `src/test/setup.ts` and fixtures/helpers in `src/test/`. The suite contains 14 tests across 5 files covering role permission helpers, `AppShell` role-gated navigation and upload actions, `TeamPage` read-only viewer state, owner validation/submission and removal confirmation, `AuditPage` ledger rendering/empty state/limit refetch, and `EvidencePage` report/proof-path rendering, CSV export success/failure, and snapshot prerequisites. Vitest uses `restoreMocks: true` and CSS is disabled in jsdom.
+
 The production build succeeds and emits a chunk-size advisory for the single bundle (approximately 655 kB minified / 189 kB gzipped).
+
+### Observability verification
+
+- `curl -s http://localhost:8081/actuator/health` returns `{"status":"UP"}` with details hidden; `curl -s http://localhost:8081/actuator/prometheus | head` returns Prometheus text metrics including `jvm_memory_used_bytes{application="rbac-graph-auditor",...}`.
+- `curl -i http://localhost:8080/actuator/health` and `:8081` is not published by Compose; only nginx proxies `/actuator/health` to `backend:8081`. Through nginx, `/actuator/metrics` and `/actuator/prometheus` are not proxied and the SPA fallback applies.
+- Backend stdout logs are single-line JSON. Send `curl -H 'X-Request-Id: trace-123' http://localhost:8080/api/auth/config` and confirm the response echoes `X-Request-Id: trace-123`, the completion log line has top-level `"requestId":"trace-123"`, and a workspace-scoped request such as `GET /api/workspaces/{id}/audit-logs` adds top-level `"workspaceId"` after authorization. Unsafe inbound IDs (spaces, newlines, over 128 chars) are replaced with a generated UUID.
+- MDC context is cleared after every request (including failures), so subsequent requests never inherit a previous `requestId` or `workspaceId`.
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on pushes to `main` and pull requests with three jobs:
+
+| Job | Steps |
+|---|---|
+| `backend` | Java 21 (Temurin), Maven cache, `../mvnw -B test` from `backend/`, uploads Surefire reports on failure |
+| `frontend` | Node 22, npm cache, `npm ci`, `npm run typecheck`, `npm test`, `npm run build` from `frontend/` |
+| `docker` | `docker compose config --quiet`, `docker build ./backend`, `docker build ./frontend` |
+
+The workflow imports no repository secrets; tests use H2 and mocked provider clients.
 
 ### Browser verification
 

@@ -33,13 +33,35 @@ server:
     include-stacktrace: never
 
 management:
+  # Health, metrics and Prometheus scrape endpoints run on an internal-only port.
+  # Continue to bind on all interfaces so sibling containers (nginx/monitoring) can reach it,
+  # but never publish this port or proxy /actuator/metrics or /actuator/prometheus publicly.
+  server:
+    port: ${MANAGEMENT_PORT:8081}
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       show-details: never
+  metrics:
+    tags:
+      application: rbac-graph-auditor
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
+logging:
+  structured:
+    # Single-line JSON logs (Elastic Common Schema). MDC entries such as requestId and
+    # workspaceId are emitted as top-level fields.
+    format:
+      console: ecs
+    json:
+      context:
+        include: true
 
 app:
   jwt:

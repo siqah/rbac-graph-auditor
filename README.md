@@ -31,6 +31,7 @@ IAM and RBAC systems are directed graphs in disguise: identities inherit group m
 - **Scheduled pulls and drift:** connectors sync in the background on a fixed delay as well as on demand. Each sync compares against the connector's previous snapshot, logs new critical findings at `WARN`, and records drift in the workspace audit trail. A failing connector never blocks the others.
 - **Audit ledger:** workspace creation, snapshot ingests, demo loads, connector lifecycle and sync outcomes, critical drift, member changes, and evidence exports are recorded as append-only audit entries available to every workspace member.
 - **Evidence pack:** any snapshot can be rendered as a printable evidence document or exported as UTF-8 CSV — one row per finding with its proof path — for offline access reviews. CSV exports are recorded in the audit log.
+- **Operations-ready:** health, Micrometer metrics, and Prometheus scrape endpoints run on an internal-only management port (`8081`); only `/actuator/health` is proxied publicly. Console logs are single-line JSON (ECS) carrying `requestId` and, after authorization, `workspaceId` from the SLF4J MDC, and inbound `X-Request-Id` values are validated and echoed. GitHub Actions CI runs backend tests, frontend typecheck/Vitest/build, Compose validation, and Docker image builds.
 
 ## Why deterministic graph analysis instead of AI
 
@@ -71,7 +72,7 @@ Local development:
    psql -U postgres -c "CREATE DATABASE rbac_auditor OWNER rbac;"
    ```
 
-2. Start the backend: `cd backend && mvn spring-boot:run` (API on `http://localhost:8080`).
+2. Start the backend: `cd backend && mvn spring-boot:run` (API on `http://localhost:8080`, internal management port `http://localhost:8081`).
 3. Start the frontend: `cd frontend && npm install && npm run dev` (UI on `http://localhost:5173`).
 4. Open the UI and click **Launch live demo — 60 nodes**, or register a workspace and upload a JSON/CSV export.
 

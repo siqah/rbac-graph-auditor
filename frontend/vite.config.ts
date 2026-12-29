@@ -2,6 +2,7 @@ import { defineConfig, type ProxyOptions } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const apiTarget = process.env.VITE_API_PROXY_TARGET ?? 'http://localhost:8080';
+const managementTarget = process.env.VITE_MANAGEMENT_PROXY_TARGET ?? 'http://localhost:8081';
 
 /**
  * The dev and preview proxies forward requests to the backend server-to-server. Removing the
@@ -22,14 +23,14 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': apiProxy,
-      '/actuator': { target: apiTarget, changeOrigin: true },
+      '/actuator': { target: managementTarget, changeOrigin: true },
     },
   },
   preview: {
     port: 4173,
     proxy: {
       '/api': apiProxy,
-      '/actuator': { target: apiTarget, changeOrigin: true },
+      '/actuator': { target: managementTarget, changeOrigin: true },
     },
   },
 });

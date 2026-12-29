@@ -1,6 +1,7 @@
 package com.rbacauditor.workspace;
 
 import com.rbacauditor.common.ApiException;
+import com.rbacauditor.common.MdcContext;
 import com.rbacauditor.connector.Connector;
 import com.rbacauditor.connector.ConnectorRepository;
 import com.rbacauditor.snapshot.Snapshot;
@@ -38,8 +39,10 @@ public class WorkspaceAccessService {
         if (workspaceId == null || userId == null) {
             throw ApiException.notFound("Workspace not found");
         }
-        return memberRepository.findByWorkspaceIdAndUserId(workspaceId, userId)
+        WorkspaceMember member = memberRepository.findByWorkspaceIdAndUserId(workspaceId, userId)
                 .orElseThrow(() -> ApiException.notFound("Workspace not found"));
+        MdcContext.setWorkspaceId(workspaceId);
+        return member;
     }
 
     public WorkspaceMember requireEditor(UUID workspaceId, UUID userId) {
@@ -67,6 +70,7 @@ public class WorkspaceAccessService {
         if (!memberRepository.existsByWorkspaceIdAndUserId(snapshot.getWorkspaceId(), userId)) {
             throw ApiException.notFound("Snapshot not found");
         }
+        MdcContext.setWorkspaceId(snapshot.getWorkspaceId());
         return snapshot;
     }
 
@@ -79,6 +83,7 @@ public class WorkspaceAccessService {
         if (!memberRepository.existsByWorkspaceIdAndUserId(connector.getWorkspaceId(), userId)) {
             throw ApiException.notFound("Connector not found");
         }
+        MdcContext.setWorkspaceId(connector.getWorkspaceId());
         return connector;
     }
 
@@ -94,6 +99,7 @@ public class WorkspaceAccessService {
         if (member.getRole() == null || !member.getRole().canWrite()) {
             throw ApiException.forbidden(EDITOR_REQUIRED);
         }
+        MdcContext.setWorkspaceId(connector.getWorkspaceId());
         return connector;
     }
 }

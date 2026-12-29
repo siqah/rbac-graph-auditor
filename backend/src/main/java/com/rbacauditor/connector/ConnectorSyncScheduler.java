@@ -1,5 +1,6 @@
 package com.rbacauditor.connector;
 
+import com.rbacauditor.common.MdcContext;
 import com.rbacauditor.config.AppProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,6 +46,7 @@ public class ConnectorSyncScheduler {
         int succeeded = 0;
         int failed = 0;
         for (Connector connector : connectors) {
+            MdcContext.setWorkspaceId(connector.getWorkspaceId());
             try {
                 connectorService.syncScheduled(connector.getId());
                 succeeded++;
@@ -52,6 +54,8 @@ public class ConnectorSyncScheduler {
                 failed++;
                 log.warn("Scheduled connector sync failed for connector '{}' ({}): {}",
                         connector.getName(), connector.getId(), ex.getMessage());
+            } finally {
+                MdcContext.clearWorkspaceId();
             }
         }
         log.info("Scheduled connector sync finished: {} succeeded, {} failed, {} total",

@@ -13,15 +13,21 @@
 └───────────────────────────────┬──────────────────────────────────────────────┘
                                 │  /api/*  (HttpOnly cookie; Bearer fallback)
              ┌──────────────────┴───────────────────┐
-             │  Vite dev proxy (5173→8080)  or      │
-             │  nginx runtime (80→backend:8080)     │
+             │  Vite dev proxy (5173→8080 /api,     │
+             │   →8081 /actuator) or                │
+             │  nginx runtime (80→backend:8080 /api,│
+             │   →backend:8081 /actuator/health)    │
              │  strips browser Origin for /api      │
              └──────────────────┬───────────────────┘
                                 │
 ┌───────────────────────────────▼──────────────────────────────────────────────┐
 │ Spring Boot 3.5 API (Java 21, cookie-authenticated)                          │
 │                                                                              │
+│  RequestIdFilter (MDC requestId/workspaceId, X-Request-Id, JSON logs)        │
 │  RateLimitFilter ── Security chain ── JwtAuthenticationFilter (HS256) ── CORS│
+│                                                                              │
+│  Management child context (:8081): /actuator/health, info, metrics, prometheus│
+│  Micrometer + Prometheus registry, ECS structured console logging            │
 │                                                                              │
 │  AuthController      SnapshotController      DriftController                 │
 │       │                    │                       │                         │
@@ -62,6 +68,7 @@
 - **Pluggable connectors, one pipeline.** Provider plugins implement `SnapshotConnector` (`type`, `validate`, `fetchSnapshot`, `publicSummary`) and emit a provider-neutral `GraphPayload`. `ConnectorService` decrypts settings at the last moment, calls the provider outside any database transaction, and persists the result through `SnapshotService.createSnapshot`; connector snapshots are indistinguishable from uploads once stored. Manual and scheduled syncs share this pipeline.
 - **Scheduled drift and an append-only ledger.** A `@Scheduled` job pulls every connector, compares each new snapshot with the connector's previous one through `DriftService`, logs new `CRITICAL` findings at `WARN`, and records the outcome in `audit_logs` alongside workspace, snapshot, member, and evidence events.
 - **Printable, exportable evidence.** Any snapshot's analysis is composed with workspace, actor, and generation metadata for an evidence pack that renders as a print view or streams as deterministic UTF-8 CSV with full proof paths.
+- **Observable by default.** `RequestIdFilter` assigns or validates `X-Request-Id`, populates the SLF4J MDC with `requestId`, and—through `WorkspaceAccessService` after authorization, or per connector in `ConnectorSyncScheduler`—with `workspaceId`, clearing everything in `finally`. Spring Boot's built-in ECS structured formatter writes single-line JSON logs with those MDC values as top-level fields. Micrometer instruments JVM, HTTP, and datasource behavior and exports Prometheus metrics on the internal management port (`MANAGEMENT_PORT`, default `8081`), tagged `application="rbac-graph-auditor"`; only `/actuator/health` is proxied by nginx.
 - **Clear client state boundaries.** Zustand manages client state: `useAuthStore` holds the session and workspace membership in memory (no auth tokens are persisted; the browser sends HttpOnly cookies, and the legacy `rbac.auth.v1` key is removed on init), while `useShellStore` holds the per-workspace active snapshot selection (persisted to `rbac.snapshot.v1.<workspaceId>`). On startup, `initAuth(queryClient)` loads public auth config and restores the session through `GET /api/auth/me`; the API client retries one `401` via `POST /api/auth/refresh` with single-flight refresh handling (including for CSV blob downloads) and clears cached server data whenever the session changes or a request fails authentication. TanStack Query owns server data, React Router owns URL state, and component-local `useState` is limited to transient UI; no React context providers are used. Role-aware navigation and controls read `workspace.role` through `frontend/src/lib/permissions.ts`.
 
 ## Connector pipeline
@@ -146,14 +153,17 @@ rbac-graph-auditor/
 │   │   ├── auth/, workspace/, config/, common/   # Auth, tenant/role checks, member management, EncryptionService, errors
 │   │   └── demo/                 # Deterministic demo dataset
 │   ├── src/main/resources/       # application.yml and Flyway migrations (V1–V5)
-│   └── src/test/                 # Unit and integration tests
+│   └── src/test/                 # Unit, integration, management-port, and structured-logging tests
 ├── frontend/                     # React 18 + TypeScript + React Flow + Tailwind UI
-│   └── src/
-│       ├── pages/                # Landing, auth, overview, graph explorer, findings, drift, snapshots, connectors, evidence, audit, team
-│       ├── components/           # Shell, graph nodes/edges/inspector, proof view, UI primitives
-│       └── lib/                  # API client, Zustand stores, graph layout, presentation, permissions, connector validation
+│   ├── src/
+│   │   ├── pages/                # Landing, auth, overview, graph explorer, findings, drift, snapshots, connectors, evidence, audit, team
+│   │   ├── components/           # Shell, graph nodes/edges/inspector, proof view, UI primitives
+│   │   ├── lib/                  # API client, Zustand stores, graph layout, presentation, permissions, connector validation
+│   │   └── test/                 # Vitest setup, fixtures, and render helpers
+│   └── vitest.config.ts          # Vitest + jsdom configuration
+├── .github/workflows/ci.yml      # Backend, frontend, and Docker build CI
 ├── docs/screenshots/             # Desktop and mobile captures
-├── docker-compose.yml            # PostgreSQL, backend, and nginx frontend
+├── docker-compose.yml            # PostgreSQL, backend (API + internal management port), and nginx frontend
 ├── Makefile
 └── .env.example
 ```
