@@ -19,7 +19,7 @@ IAM and RBAC systems are directed graphs in disguise: identities inherit group m
 
 ## The approach
 
-1. **Ingest and normalize.** JSON and CSV exports are validated and assembled into a canonical directed graph with deterministic ordering.
+1. **Ingest and normalize.** JSON and CSV exports, the demo dataset, and on-demand AWS IAM or GitHub organization connectors are validated and assembled into the canonical directed graph with deterministic ordering. Connector credentials are encrypted at rest with AES-256-GCM and never returned by the API.
 2. **Analyze.** BFS finds shortest escalation paths, Tarjan's SCC detects circular inheritance, iterative DFS computes blast radius, and a threshold rule identifies shadow admins — all in-process, with no graph library and no LLM in the proof loop.
 3. **Prove.** Every finding carries an ordered node and edge path that can be verified hop by hop.
 4. **Compare and simulate.** Snapshot drift tracks findings by content-derived keys and attributes them to specific added or removed edges. What-if simulation re-runs the analyzer on an in-memory graph and reports exact deltas without writing to the database.
@@ -68,7 +68,7 @@ Local development:
 3. Start the frontend: `cd frontend && npm install && npm run dev` (UI on `http://localhost:5173`).
 4. Open the UI and click **Launch live demo — 60 nodes**, or register a workspace and upload a JSON/CSV export.
 
-Docker Compose: `cp .env.example .env && docker compose up --build` serves the stack on `http://localhost:3000`. For production, activate `SPRING_PROFILES_ACTIVE=prod` with strong `JWT_SECRET` and `DB_PASSWORD` values and terminate HTTPS at a reverse proxy — see [Setup and configuration](docs/setup.md).
+Docker Compose: `cp .env.example .env && docker compose up --build` serves the stack on `http://localhost:3000`. For production, activate `SPRING_PROFILES_ACTIVE=prod` with strong `JWT_SECRET`, `DB_PASSWORD`, and `APP_ENCRYPTION_KEY` values and terminate HTTPS at a reverse proxy — see [Setup and configuration](docs/setup.md).
 
 ## Documentation
 

@@ -8,8 +8,8 @@
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │ Browser (React 18 + Vite + Tailwind)                                         │
 │  Landing · Auth · Overview · Graph Explorer (@xyflow/react) · Findings ·     │
-│  Drift · Snapshots        TanStack Query · Zustand · React Router · session   │
-│                           in HttpOnly cookies (no token in localStorage)     │
+│  Drift · Snapshots · Connectors   TanStack Query · Zustand · React Router ·  │
+│                           session in HttpOnly cookies (no token in localStorage) │
 └───────────────────────────────┬──────────────────────────────────────────────┘
                                 │  /api/*  (HttpOnly cookie; Bearer fallback)
              ┌──────────────────┴───────────────────┐
@@ -33,12 +33,19 @@
 │  AuthCookieService    ├─ GraphAnalyzer (pure Java: BFS / Tarjan / DFS)       │
 │                       ├─ SimulationService (ephemeral what-if)               │
 │                       └─ WorkspaceAccessService (tenant choke point)         │
+│                                                                              │
+│  ConnectorController ─ ConnectorService ─ SnapshotConnector plugins          │
+│                         ├─ AwsIamConnector (AWS SDK v2)                      │
+│                         ├─ GitHubOrgConnector (RestClient)                    │
+│                         └─ EncryptionService (AES-256-GCM, APP_ENCRYPTION_KEY)│
 └───────────────────────────────┬──────────────────────────────────────────────┘
                                 │  JPA / Hibernate (ddl-auto=validate)
 ┌───────────────────────────────▼──────────────────────────────────────────────┐
-│ PostgreSQL 16 (Flyway V1__init.sql, V2__refresh_tokens.sql)                  │
+│ PostgreSQL 16 (Flyway V1__init.sql, V2__refresh_tokens.sql,                  │
+│                V3__connector_configs.sql)                                    │
 │  app_users · workspaces · workspace_members · snapshots · graph_nodes ·      │
-│  graph_edges · findings (proof path JSONB) · refresh_tokens (hashed)         │
+│  graph_edges · findings (proof path JSONB) · refresh_tokens (hashed) ·       │
+│  connector_configs (encrypted settings, last-sync metadata)                  │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -48,7 +55,18 @@
 - **Proof, not scores.** Every finding carries its ordered proof path (nodes and edges), which the UI renders step by step.
 - **Cookie-backed sessions.** Access JWTs are short-lived `HttpOnly` cookies validated in memory on every request; rotating refresh tokens are stored only as SHA-256 hashes in `refresh_tokens` and revoked on rotation or logout. Every request re-checks workspace membership.
 - **Ephemeral what-if.** Simulations load the snapshot graph, modify edges in memory, re-run the full analyzer, and persist nothing.
+- **Pluggable connectors, one pipeline.** Provider plugins implement `SnapshotConnector` (`type`, `validate`, `fetchSnapshot`, `publicSummary`) and emit a provider-neutral `GraphPayload`. `ConnectorService` decrypts settings at the last moment, calls the provider outside any database transaction, and persists the result through `SnapshotService.createSnapshot`; connector snapshots are indistinguishable from uploads once stored.
 - **Clear client state boundaries.** Zustand manages client state: `useAuthStore` holds the session and workspace membership in memory (no auth tokens are persisted; the browser sends HttpOnly cookies, and the legacy `rbac.auth.v1` key is removed on init), while `useShellStore` holds the per-workspace active snapshot selection (persisted to `rbac.snapshot.v1.<workspaceId>`). On startup, `initAuth(queryClient)` loads public auth config and restores the session through `GET /api/auth/me`; the API client retries one `401` via `POST /api/auth/refresh` with single-flight refresh handling and clears cached server data whenever the session changes or a request fails authentication. TanStack Query owns server data, React Router owns URL state, and component-local `useState` is limited to transient UI; no React context providers are used.
+
+## Connector pipeline
+
+Connectors pull live access data into the same graph model used by uploads:
+
+- **SPI:** `SnapshotConnector` defines `type()`, `validate(ConnectorConfig)`, `fetchSnapshot(ConnectorConfig)`, and `publicSummary(ConnectorConfig)`. Settings are string-only key/value maps validated per provider before storage.
+- **AWS IAM (`AWS_IAM`):** `AwsIamConnector` uses AWS SDK v2 (`IamClient`, created through the injectable `IamClientFactory`) to read users, groups, roles, managed and inline policies, and role trust policies. Users map to groups (`MEMBER_OF`), identities and roles to policies (`GRANTS`), policies to resources (`CAN_READ` / `CAN_WRITE` / `CAN_ADMIN`), and same-account IAM trust principals to roles (`ASSUMES`). Unreadable managed policies are classified by name with a warning; wildcard admin statements become `CRITICAL`.
+- **GitHub organization (`GITHUB_ORG`):** `GitHubOrgConnector` calls the GitHub REST API through `RestClient` with pagination (max 20 pages per collection), mapping members to users, teams to groups, owners to a critical organization-owners role, and repositories to resources with permissions translated from repository permission levels. A custom `baseUrl` supports GitHub Enterprise Server.
+- **Storage and execution:** `connector_configs` stores workspace id, case-insensitive-unique name, type, one AES-256-GCM ciphertext (`v1:<base64(iv||ciphertext||tag)>`), and last-sync metadata (`last_snapshot_id` references `snapshots` with `ON DELETE SET NULL`). Sync runs the remote fetch outside a transaction, then assembles the payload with `PolicyGraphAssembler` and writes a normal snapshot; provider failures return `502` without mutating connector or snapshot state. Deleting a connector leaves snapshots intact.
+- **Secrets:** only safe summary fields (region; organization and non-default base URL) leave the API. Key validation is fail-fast in the `prod` profile.
 
 ## Analysis model
 
@@ -107,15 +125,16 @@ rbac-graph-auditor/
 │   │   ├── drift/                # Snapshot diff and triggering-edge attribution
 │   │   ├── simulate/             # In-memory what-if analysis
 │   │   ├── snapshot/             # Snapshot and finding persistence plus API
-│   │   ├── auth/, workspace/, config/, common/
+│   │   ├── connector/            # SnapshotConnector SPI, AWS IAM and GitHub plugins, connector API
+│   │   ├── auth/, workspace/, config/, common/   # Auth, tenant checks, EncryptionService, errors
 │   │   └── demo/                 # Deterministic demo dataset
-│   ├── src/main/resources/       # application.yml and Flyway migrations
+│   ├── src/main/resources/       # application.yml and Flyway migrations (V1–V3)
 │   └── src/test/                 # Unit and integration tests
 ├── frontend/                     # React 18 + TypeScript + React Flow + Tailwind UI
 │   └── src/
-│       ├── pages/                # Landing, auth, overview, graph explorer, findings, drift, snapshots
+│       ├── pages/                # Landing, auth, overview, graph explorer, findings, drift, snapshots, connectors
 │       ├── components/           # Shell, graph nodes/edges/inspector, proof view, UI primitives
-│       └── lib/                  # API client, Zustand stores, graph layout, presentation
+│       └── lib/                  # API client, Zustand stores, graph layout, presentation, connector validation
 ├── docs/screenshots/             # Desktop and mobile captures
 ├── docker-compose.yml            # PostgreSQL, backend, and nginx frontend
 ├── Makefile

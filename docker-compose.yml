@@ -32,6 +32,8 @@ services:
       # Both names are passed so the prod profile's fail-fast check sees JWT_SECRET/DB_PASSWORD.
       JWT_SECRET: ${JWT_SECRET:-}
       DB_PASSWORD: ${DB_PASSWORD:-${POSTGRES_PASSWORD:-rbac}}
+      # Matches the application.yml development default; the prod profile rejects this value.
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-ZGV2LW9ubHktY29ubmVjdG9yLWtleS0zMmJ5dGVzISE=}
       APP_JWT_SECRET: ${APP_JWT_SECRET:-dev-only-secret-change-me-rbac-graph-auditor-2026-please-override}
       APP_JWT_EXPIRATION_HOURS: ${APP_JWT_EXPIRATION_HOURS:-24}
       APP_REFRESH_EXPIRATION_DAYS: ${APP_REFRESH_EXPIRATION_DAYS:-7}

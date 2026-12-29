@@ -17,7 +17,7 @@
    psql -U postgres -c "CREATE DATABASE rbac_auditor OWNER rbac;"
    ```
 
-   Flyway applies `V1__init.sql` and `V2__refresh_tokens.sql` from `backend/src/main/resources/db/migration` automatically on startup. To drop and recreate the schema, run `make reset-db` (connects as the `app` superuser by default; override `PGUSER`, `PGHOST`, or `PGDATABASE`).
+   Flyway applies `V1__init.sql`, `V2__refresh_tokens.sql`, and `V3__connector_configs.sql` from `backend/src/main/resources/db/migration` automatically on startup. To drop and recreate the schema, run `make reset-db` (connects as the `app` superuser by default; override `PGUSER`, `PGHOST`, or `PGDATABASE`).
 
 2. **Start the backend:**
 
@@ -26,7 +26,7 @@
    mvn spring-boot:run
    ```
 
-   The API listens on `http://localhost:8080`; health is at `http://localhost:8080/actuator/health`. Local development uses the `Secure=false` cookie flag, allows the dev JWT placeholder, and enables demo mode.
+   The API listens on `http://localhost:8080`; health is at `http://localhost:8080/actuator/health`. Local development uses the `Secure=false` cookie flag, allows the dev JWT placeholder, enables demo mode, and uses a public development connector encryption key (`APP_ENCRYPTION_KEY`).
 
 3. **Start the frontend** in a second terminal:
 
@@ -63,11 +63,13 @@ Activate the `prod` profile with `SPRING_PROFILES_ACTIVE=prod`. The profile is i
 export SPRING_PROFILES_ACTIVE=prod
 export JWT_SECRET="$(openssl rand -base64 48)"     # >= 32 bytes, no placeholder values
 export DB_PASSWORD='<at least 12 characters>'       # also configure PostgreSQL with this password
+export APP_ENCRYPTION_KEY="$(openssl rand -base64 32)"  # AES-256-GCM key for connector credentials
 docker compose up --build
 ```
 
-- `application-prod.yml` has no hardcoded JWT secret or database password fallback. `JWT_SECRET` missing/short/placeholder or `DB_PASSWORD` missing/shorter than 12 characters aborts startup before the API serves traffic.
+- `application-prod.yml` has no hardcoded JWT secret, database password, or connector encryption key fallback. `JWT_SECRET` missing/short/placeholder, `DB_PASSWORD` missing/shorter than 12 characters, or `APP_ENCRYPTION_KEY` missing/malformed/dev-default aborts startup before the API serves traffic.
 - Production defaults: `APP_COOKIE_SECURE=true` (`HttpOnly; Secure; SameSite=Strict` cookies), `APP_DEMO_ENABLED=false` (demo endpoints return `403`), no direct CORS origins (`APP_CORS_ORIGINS` empty for same-origin nginx traffic), and `APP_RATE_LIMIT_TRUST_FORWARDED=false`.
+- **Connector credentials:** keep `APP_ENCRYPTION_KEY` stable across restarts and back it up with the database; connector ciphertexts cannot be decrypted with a different key. `docker-compose.yml` passes the public development key when `APP_ENCRYPTION_KEY` is unset so local Compose works out of the box; the `prod` profile rejects that key.
 - **TLS:** terminate HTTPS at an edge proxy (Caddy, Certbot + nginx, Traefik, or a cloud load balancer) and proxy to the frontend container's HTTP port; set HSTS at the edge. `frontend/nginx.conf` includes a commented TLS server block if you terminate TLS in the container instead, and `.env.example` includes a Caddy example. Expose only the proxy, not the backend port; optionally set `APP_RATE_LIMIT_TRUST_FORWARDED=true` only when the proxy overwrites `X-Forwarded-For`/`X-Real-IP`.
 - **Security headers:** nginx sends `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy`, and a strict `Content-Security-Policy` on all responses, including cached assets.
 - **Rate limiting is per-instance:** the in-memory sliding-window filter returns `429` with `Retry-After`. Use a shared store such as Redis before running multiple backend replicas.
@@ -102,6 +104,7 @@ Local defaults are documented in [`.env.example`](../.env.example); the `prod` p
 | `SERVER_PORT` | `8080` | Backend | API port |
 | `JWT_SECRET` | unset | Backend `prod` | **Required in `prod`**, minimum 32 bytes, placeholder values rejected |
 | `APP_JWT_SECRET` | development placeholder | Backend (non-prod) | Local-only HS256 signing secret (short dev values are SHA-256 expanded) |
+| `APP_ENCRYPTION_KEY` | dev-only base64 key (`ZGV2LW9ubHktY29ubmVjdG9yLWtleS0zMmJ5dGVzISE=`) | Backend | AES-256-GCM key for connector credentials; base64-encoded 32 bytes or 64-char hex. **Required and validated in `prod`**; generate with `openssl rand -base64 32` |
 | `APP_JWT_EXPIRATION_HOURS` | `24` | Backend | Access JWT/cookie lifetime in hours |
 | `APP_REFRESH_EXPIRATION_DAYS` | `7` | Backend | Rotating refresh token/cookie lifetime in days |
 | `APP_COOKIE_SECURE` | `false` (`true` in `prod`) | Backend | Adds `Secure` to auth cookies; keep true behind HTTPS |
@@ -123,7 +126,7 @@ Local defaults are documented in [`.env.example`](../.env.example); the `prod` p
 cd backend && ../mvnw test    # or: mvn test / make test
 ```
 
-The suite contains 25 tests across 9 classes, all passing on H2 in-memory in PostgreSQL compatibility mode (`application-test.yml`: Hibernate `create-drop`, Flyway disabled):
+The suite contains 40 tests across 13 classes, all passing on H2 in-memory in PostgreSQL compatibility mode (`application-test.yml`: Hibernate `create-drop`, Flyway disabled):
 
 | Test class | Tests | Coverage |
 |---|---|---|
@@ -131,10 +134,14 @@ The suite contains 25 tests across 9 classes, all passing on H2 in-memory in Pos
 | `PolicyIngestParsersTest` | 5 | JSON aliases and defaults; malformed input and invalid references; edge-centric CSV with quoted labels; conflicts, missing columns, and bad rows; format detection precedence |
 | `DemoDataFactoryTest` | 2 | 60-node dataset and drift story; demo analysis counts (130 findings, 74 critical, 121 escalation paths, 9 shadow admins, 5 critical resources) |
 | `GraphDiffCalculatorTest` | 2 | Node and edge set difference by stable keys; identical graphs produce an empty diff |
+| `EncryptionServiceTest` | 3 | AES-256-GCM round-trip with random IVs; tamper and wrong-key rejection; base64/hex key parsing and malformed key rejection |
+| `AwsIamConnectorTest` | 6 | IAM users/groups/roles/policies/trust mapping; unreadable-policy name fallback; pagination and trust warnings; 502/400 error mapping; config validation and secret-free summaries; SDK client construction |
+| `GitHubOrgConnectorTest` | 4 | Organization members/owners/teams/repos mapping; pagination until short page; 401/403/404 mapping to 502; empty-org and config validation without token leakage |
 | `ApiIntegrationTest` | 2 | Demo analysis, drift, simulation, and cross-tenant isolation; registration, login, JSON/CSV upload, and demo seeding using session cookies |
 | `AuthCookieIntegrationTest` | 2 | Cookie flags/paths/TTLs, token-free auth bodies, refresh rotation and replay rejection, logout revocation and cookie clearing |
+| `ConnectorIntegrationTest` | 1 | Full connector lifecycle: validation, encrypted storage, duplicate 409, tenant-scoped listings/sync/delete 404s, mocked IAM sync through snapshot/analysis endpoints, 502 failure isolation, delete keeping snapshots |
 | `RateLimitAndDemoGateIntegrationTest` | 2 | Per-IP `429` with `Retry-After` on login/register/demo, independent client windows, `403` demo gate and workspace demo seeding block |
-| `SecretsValidationTest` | 4 | Strong JWT secret rejects missing/short/placeholder values; dev placeholder still works locally; `DB_PASSWORD` minimum length enforcement |
+| `SecretsValidationTest` | 5 | Strong JWT secret rejects missing/short/placeholder values; dev placeholder still works locally; `DB_PASSWORD` minimum length; encryption key rejects missing/malformed/dev-default values |
 | `ProductionProfileIntegrationTest` | 1 | Boots with `prod` profile and env secrets; verifies secure cookies, demo disabled, strong JWT signing |
 
 ### Frontend
@@ -145,8 +152,8 @@ npm run typecheck             # tsc --noEmit
 npm run build                 # tsc --noEmit && vite build
 ```
 
-The production build succeeds and emits a chunk-size advisory for the single bundle (approximately 590 kB minified / 175 kB gzipped).
+The production build succeeds and emits a chunk-size advisory for the single bundle (approximately 610 kB minified / 180 kB gzipped).
 
 ### Browser verification
 
-Run the UI against the local stack to verify registration/login (cookies set by the API, no `rbac.auth.v1` local storage entry), demo launch, overview metrics, graph highlighting and what-if flows, findings filters, snapshot drift, JSON/CSV uploads, and responsive layouts. When demo mode is disabled, landing/login/register/empty-state demo actions are hidden and the API returns `403` for direct demo requests.
+Run the UI against the local stack to verify registration/login (cookies set by the API, no `rbac.auth.v1` local storage entry), demo launch, overview metrics, graph highlighting and what-if flows, findings filters, snapshot drift, JSON/CSV uploads, connector registration/validation/delete flows (and sync when provider credentials are available), and responsive layouts. When demo mode is disabled, landing/login/register/empty-state demo actions are hidden and the API returns `403` for direct demo requests.

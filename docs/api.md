@@ -23,7 +23,27 @@ Errors share a single JSON shape: `{ timestamp, status, error, message, path }`.
 | `GET` | `/api/snapshots/{snapshotId}/analysis` | Session | Returns `{ snapshot, summary, findings[], blastRadius[] }`. |
 | `POST` | `/api/snapshots/{snapshotId}/simulate` | Session | Optional body: `{ removedEdgeIds?: number[], addedEdges?: [{ source, target, edgeType }] }`. Returns baseline and simulated summaries, resolved, introduced, and full simulated findings, and per-identity blast-radius deltas. Nothing is persisted. |
 | `GET` | `/api/workspaces/{workspaceId}/drift` | Session | Query `?base={snapshotId}&compare={snapshotId}`. Returns added, removed, and changed nodes; added and removed edges; new and resolved findings with triggering edges; summary counts; and the persisting finding count. |
+| `GET` | `/api/connectors?workspaceId={workspaceId}` | Session | Lists connectors in the workspace, newest first, with non-secret summaries and last-sync metadata. |
+| `POST` | `/api/connectors` | Session | Body: `{ workspaceId, name, type, config }`. Validates provider settings, encrypts them at rest, and returns `201` with the connector and its non-secret summary. Duplicate names within a workspace (case-insensitive) return `409`. |
+| `POST` | `/api/connectors/{connectorId}/sync` | Session | Fetches provider access data, stores it as a new analyzed snapshot, updates `lastSyncedAt`/`lastSnapshotId`, and returns `200` with `{ connector, snapshot, warnings[], summary }`. Provider failures return `502`. |
+| `DELETE` | `/api/connectors/{connectorId}` | Session | Deletes the connector and its encrypted configuration; snapshots it already produced remain. Returns `204`. |
 | `GET` | `/actuator/health` | Public | Returns `200` when the application and database are healthy. |
+
+## Connectors
+
+Connectors pull access data directly from a provider and persist the result through the same snapshot, graph, and analysis pipeline as uploads. Sync is on-demand in this release; deleting a connector never deletes its historical snapshots.
+
+| Type | Required `config` | Optional `config` |
+|---|---|---|
+| `AWS_IAM` | `region`, `accessKeyId`, `secretAccessKey` | `sessionToken` (for temporary STS credentials) |
+| `GITHUB_ORG` | `organization`, `token` | `baseUrl` (default `https://api.github.com`; absolute `http`/`https` URL without embedded credentials, for GitHub Enterprise Server) |
+
+- **Requests and validation:** `name` is trimmed and limited to 60 characters; names are unique per workspace ignoring case. `config` must contain only the keys listed above with string values. Unknown types, unknown settings, missing or malformed settings return `400`.
+- **Secret handling:** `config` is serialized as JSON and encrypted with AES-256-GCM keyed by `APP_ENCRYPTION_KEY` before storage. API responses never include `config`, credentials, or ciphertext; `summary` contains only safe display fields (`region` for AWS IAM; `organization`, plus `baseUrl` when it differs from the default, for GitHub).
+- **Sync responses:** `snapshot.source` is `connector_aws_iam` or `connector_github_org`, the snapshot label is the connector name, and `warnings[]` carries non-fatal mapping notes from the provider (for example skipped trust principals or managed policies classified by name). `summary` matches the upload analysis summary. The new snapshot becomes eligible for the normal snapshot, graph, analysis, drift, and simulation endpoints.
+- **AWS IAM mapping:** users join groups (`MEMBER_OF`); users, groups, and roles grant policies (`GRANTS`); policies grant resources as `CAN_READ`, `CAN_WRITE`, or `CAN_ADMIN` (wildcard `*` admin statements map to `CRITICAL`). Role trust policies grant `ASSUMES` to IAM users and roles in the same account; `*` and unmatched IAM principals produce warnings. Managed policies that cannot be read fall back to name-based classification (`AdministratorAccess` → `CRITICAL`, read-only → `MEDIUM`, otherwise `HIGH`) with a warning. An account with no users, groups, or roles returns `400`.
+- **GitHub organization mapping:** members become `user:<login>` nodes, teams become `group:github:<org>/<slug>`, owners (when present) become a `CRITICAL` `role:github:<org>:owners` with admin access to every repository, and repositories become `resource:github:<owner>/<name>`. Team repository permissions map to `CAN_ADMIN` (admin), `CAN_WRITE` (maintain or push), or `CAN_READ` (triage or pull). Private repositories are `HIGH` sensitivity, upgraded to `CRITICAL` when a team has admin access; public repositories are `LOW`. An empty organization returns `400`.
+- **Errors:** missing or foreign workspaces, connectors, and snapshots return `404` (tenant isolation); duplicate connector names return `409`; invalid input or empty provider results return `400`; provider authentication, transport, or API failures return `502` (for example `AWS IAM request failed: AccessDenied.` or `GitHub rejected the access token (401 Unauthorized).`) and leave the connector's last-sync metadata and existing snapshots unchanged.
 
 ## Cookies and session behavior
 
