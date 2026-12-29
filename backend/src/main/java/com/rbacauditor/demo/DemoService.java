@@ -53,7 +53,7 @@ public class DemoService {
         if (properties.demo() == null || !properties.demo().enabled()) {
             throw ApiException.forbidden("Demo mode is disabled.");
         }
-        workspaceAccessService.requireWorkspace(workspaceId, userId);
+        workspaceAccessService.requireEditor(workspaceId, userId);
         List<SnapshotDto> seeded = seedSnapshots(workspaceId);
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put("snapshotIds", seeded.stream().map(item -> item.id().toString()).toList());

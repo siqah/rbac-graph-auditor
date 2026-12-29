@@ -68,7 +68,7 @@ public class SnapshotService {
 
     @Transactional
     public IngestResponse ingest(UUID workspaceId, UUID userId, String label, MultipartFile file, String formatHint) {
-        workspaceAccessService.requireWorkspace(workspaceId, userId);
+        workspaceAccessService.requireEditor(workspaceId, userId);
         if (file == null || file.isEmpty()) {
             throw ApiException.badRequest("Uploaded file is empty.");
         }

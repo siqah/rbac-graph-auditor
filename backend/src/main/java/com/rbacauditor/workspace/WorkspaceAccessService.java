@@ -10,13 +10,17 @@ import org.springframework.stereotype.Service;
 import java.util.UUID;
 
 /**
- * Central authorization boundary for workspace tenant isolation. Every snapshot, finding,
- * drift, or simulation request resolves through this service before accessing data.
- * Unknown workspaces and workspaces owned by another tenant both return 404 to avoid
- * leaking existence.
+ * Central authorization boundary for workspace tenant isolation and role checks. Every
+ * snapshot, finding, drift, connector, audit, evidence, or simulation request resolves
+ * through this service before accessing data. Unknown workspaces and workspaces owned by
+ * another tenant both return 404 to avoid leaking existence; a member who lacks the
+ * required role receives 403.
  */
 @Service
 public class WorkspaceAccessService {
+
+    private static final String EDITOR_REQUIRED = "You need editor or owner access to perform this action.";
+    private static final String OWNER_REQUIRED = "Only workspace owners can manage members.";
 
     private final WorkspaceMemberRepository memberRepository;
     private final SnapshotRepository snapshotRepository;
@@ -36,6 +40,22 @@ public class WorkspaceAccessService {
         }
         return memberRepository.findByWorkspaceIdAndUserId(workspaceId, userId)
                 .orElseThrow(() -> ApiException.notFound("Workspace not found"));
+    }
+
+    public WorkspaceMember requireEditor(UUID workspaceId, UUID userId) {
+        WorkspaceMember member = requireWorkspace(workspaceId, userId);
+        if (member.getRole() == null || !member.getRole().canWrite()) {
+            throw ApiException.forbidden(EDITOR_REQUIRED);
+        }
+        return member;
+    }
+
+    public WorkspaceMember requireOwner(UUID workspaceId, UUID userId) {
+        WorkspaceMember member = requireWorkspace(workspaceId, userId);
+        if (member.getRole() == null || !member.getRole().canManageMembers()) {
+            throw ApiException.forbidden(OWNER_REQUIRED);
+        }
+        return member;
     }
 
     public Snapshot requireSnapshot(UUID snapshotId, UUID userId) {
@@ -58,6 +78,21 @@ public class WorkspaceAccessService {
                 .orElseThrow(() -> ApiException.notFound("Connector not found"));
         if (!memberRepository.existsByWorkspaceIdAndUserId(connector.getWorkspaceId(), userId)) {
             throw ApiException.notFound("Connector not found");
+        }
+        return connector;
+    }
+
+    public Connector requireConnectorForWrite(UUID connectorId, UUID userId) {
+        if (connectorId == null || userId == null) {
+            throw ApiException.notFound("Connector not found");
+        }
+        Connector connector = connectorRepository.findById(connectorId)
+                .orElseThrow(() -> ApiException.notFound("Connector not found"));
+        WorkspaceMember member = memberRepository
+                .findByWorkspaceIdAndUserId(connector.getWorkspaceId(), userId)
+                .orElseThrow(() -> ApiException.notFound("Connector not found"));
+        if (member.getRole() == null || !member.getRole().canWrite()) {
+            throw ApiException.forbidden(EDITOR_REQUIRED);
         }
         return connector;
     }

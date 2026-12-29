@@ -61,6 +61,10 @@ public class WorkspaceMember {
         return role;
     }
 
+    public void changeRole(MemberRole newRole) {
+        this.role = newRole;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }

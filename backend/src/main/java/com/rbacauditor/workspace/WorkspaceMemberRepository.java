@@ -12,4 +12,8 @@ public interface WorkspaceMemberRepository extends JpaRepository<WorkspaceMember
     boolean existsByWorkspaceIdAndUserId(UUID workspaceId, UUID userId);
 
     List<WorkspaceMember> findByUserIdOrderByCreatedAtAsc(UUID userId);
+
+    List<WorkspaceMember> findByWorkspaceIdOrderByCreatedAtAsc(UUID workspaceId);
+
+    long countByWorkspaceIdAndRole(UUID workspaceId, MemberRole role);
 }

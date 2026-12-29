@@ -89,7 +89,7 @@ public class ConnectorService {
         if (request == null) {
             throw ApiException.badRequest("Connector request body is required.");
         }
-        workspaceAccessService.requireWorkspace(request.workspaceId(), userId);
+        workspaceAccessService.requireEditor(request.workspaceId(), userId);
         String name = normalizeName(request.name());
         ConnectorType type = ConnectorType.parse(request.type());
         if (request.config() == null) {
@@ -134,7 +134,7 @@ public class ConnectorService {
      * write transaction inside {@link SnapshotService#createSnapshot}.
      */
     public ConnectorSyncResponse sync(UUID connectorId, UUID userId) {
-        Connector connector = workspaceAccessService.requireConnector(connectorId, userId);
+        Connector connector = workspaceAccessService.requireConnectorForWrite(connectorId, userId);
         return synchronize(connector, userId, TRIGGER_MANUAL);
     }
 
@@ -235,7 +235,7 @@ public class ConnectorService {
 
     @Transactional
     public void delete(UUID connectorId, UUID userId) {
-        Connector connector = workspaceAccessService.requireConnector(connectorId, userId);
+        Connector connector = workspaceAccessService.requireConnectorForWrite(connectorId, userId);
         connectorRepository.delete(connector);
         Map<String, Object> metadata = new LinkedHashMap<>();
         metadata.put("name", connector.getName());
