@@ -6,7 +6,8 @@ import java.time.Duration;
 import java.util.List;
 
 @ConfigurationProperties(prefix = "app")
-public record AppProperties(Jwt jwt, Cors cors, Cookies cookies, Demo demo, RateLimit rateLimit) {
+public record AppProperties(Jwt jwt, Cors cors, Cookies cookies, Demo demo, RateLimit rateLimit,
+                            Encryption encryption) {
 
     public record Jwt(
             String secret,
@@ -23,6 +24,9 @@ public record AppProperties(Jwt jwt, Cors cors, Cookies cookies, Demo demo, Rate
     }
 
     public record Demo(boolean enabled) {
+    }
+
+    public record Encryption(String key) {
     }
 
     public record RateLimit(

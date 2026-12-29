@@ -23,6 +23,8 @@ app:
     secure: false
   demo:
     enabled: true
+  encryption:
+    key: dGVzdC1jb25uZWN0b3ItZW5jcnlwdGlvbi1rZXktMzI=
   rate-limit:
     enabled: false
   cors:

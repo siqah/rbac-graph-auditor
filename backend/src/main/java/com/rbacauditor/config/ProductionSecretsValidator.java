@@ -6,8 +6,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Validates production-only secrets as early as possible so a misconfigured deployment
- * fails at startup instead of running with an empty or trivially weak database password.
- * The JWT secret is validated by {@link JwtService} when strong-secret mode is enabled.
+ * fails at startup instead of running with an empty or trivially weak database password
+ * or connector encryption key. The JWT secret is validated by {@link JwtService} when
+ * strong-secret mode is enabled.
  */
 @Component
 @Profile("prod")
@@ -17,6 +18,7 @@ public class ProductionSecretsValidator {
 
     public ProductionSecretsValidator(Environment environment) {
         validateDbPassword(environment.getProperty("spring.datasource.password"));
+        EncryptionService.validateProductionKey(environment.getProperty("app.encryption.key"));
     }
 
     static void validateDbPassword(String password) {

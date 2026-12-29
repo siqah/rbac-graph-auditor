@@ -12,6 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class SecretsValidationTest {
 
     private static final String STRONG_SECRET = "9f8e7d6c5b4a3210fedcba9876543210abcdef0123456789";
+    private static final String ENCRYPTION_KEY = "dGVzdC1jb25uZWN0b3ItZW5jcnlwdGlvbi1rZXktMzI=";
 
     @Test
     void strongSecretRejectsMissingShortAndPlaceholderValues() {
@@ -80,8 +81,36 @@ class SecretsValidationTest {
                 .hasMessageContaining("at least 12 characters");
 
         ProductionSecretsValidator valid = new ProductionSecretsValidator(
-                new MockEnvironment().withProperty("spring.datasource.password", "strong-db-password-123"));
+                new MockEnvironment()
+                        .withProperty("spring.datasource.password", "strong-db-password-123")
+                        .withProperty("app.encryption.key", ENCRYPTION_KEY));
         assertThat(valid).isNotNull();
+    }
+
+    @Test
+    void productionEncryptionKeyValidatorRejectsMissingMalformedAndDevDefault() {
+        ProductionSecretsValidator valid = new ProductionSecretsValidator(
+                new MockEnvironment()
+                        .withProperty("spring.datasource.password", "strong-db-password-123")
+                        .withProperty("app.encryption.key", ENCRYPTION_KEY));
+        assertThat(valid).isNotNull();
+
+        assertThatThrownBy(() -> new ProductionSecretsValidator(
+                new MockEnvironment().withProperty("spring.datasource.password", "strong-db-password-123")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("APP_ENCRYPTION_KEY must be set");
+        assertThatThrownBy(() -> new ProductionSecretsValidator(
+                new MockEnvironment()
+                        .withProperty("spring.datasource.password", "strong-db-password-123")
+                        .withProperty("app.encryption.key", "not-base64-or-32-bytes")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("APP_ENCRYPTION_KEY must be a base64-encoded 32-byte key");
+        assertThatThrownBy(() -> new ProductionSecretsValidator(
+                new MockEnvironment()
+                        .withProperty("spring.datasource.password", "strong-db-password-123")
+                        .withProperty("app.encryption.key", EncryptionService.DEV_DEFAULT_KEY)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("development default");
     }
 
     private static AppProperties props(String secret, boolean requireStrongSecret) {
@@ -93,6 +122,7 @@ class SecretsValidationTest {
                 new AppProperties.RateLimit(false, false,
                         new AppProperties.RateLimit.Limit(1, null),
                         new AppProperties.RateLimit.Limit(1, null),
-                        new AppProperties.RateLimit.Limit(1, null)));
+                        new AppProperties.RateLimit.Limit(1, null)),
+                new AppProperties.Encryption(ENCRYPTION_KEY));
     }
 }

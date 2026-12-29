@@ -25,7 +25,8 @@ import static org.assertj.core.api.Assertions.assertThat;
         "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
         "spring.flyway.enabled=false",
         "JWT_SECRET=9f8e7d6c5b4a3210fedcba9876543210abcdef0123456789",
-        "DB_PASSWORD=prod-test-db-password-123"
+        "DB_PASSWORD=prod-test-db-password-123",
+        "APP_ENCRYPTION_KEY=cHJvZC10ZXN0LWNvbm5lY3Rvci1rZXktMzJieXRlcyE="
 })
 @ActiveProfiles("prod")
 class ProductionProfileIntegrationTest {

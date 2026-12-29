@@ -53,6 +53,10 @@ app:
     secure: ${APP_COOKIE_SECURE:false}
   demo:
     enabled: ${APP_DEMO_ENABLED:true}
+  encryption:
+    # Base64-encoded 32-byte key (or 64-character hex) for AES-256-GCM connector secrets.
+    # The value below is a development-only default and is rejected by the prod profile.
+    key: ${APP_ENCRYPTION_KEY:ZGV2LW9ubHktY29ubmVjdG9yLWtleS0zMmJ5dGVzISE=}
   rate-limit:
     enabled: ${APP_RATE_LIMIT_ENABLED:true}
     trust-forwarded-headers: ${APP_RATE_LIMIT_TRUST_FORWARDED:false}

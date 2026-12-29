@@ -16,6 +16,9 @@ app:
   demo:
     # Demo workspace creation is opt-in for production deployments.
     enabled: ${APP_DEMO_ENABLED:false}
+  encryption:
+    # Base64-encoded 32-byte key (openssl rand -base64 32); required, dev default rejected.
+    key: ${APP_ENCRYPTION_KEY:}
   rate-limit:
     # Enable only when the API is unreachable directly and a trusted reverse proxy sets
     # X-Forwarded-For / X-Real-IP (for example the bundled nginx container).

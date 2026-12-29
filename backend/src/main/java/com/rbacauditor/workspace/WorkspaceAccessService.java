@@ -1,6 +1,8 @@
 package com.rbacauditor.workspace;
 
 import com.rbacauditor.common.ApiException;
+import com.rbacauditor.connector.Connector;
+import com.rbacauditor.connector.ConnectorRepository;
 import com.rbacauditor.snapshot.Snapshot;
 import com.rbacauditor.snapshot.SnapshotRepository;
 import org.springframework.stereotype.Service;
@@ -18,10 +20,14 @@ public class WorkspaceAccessService {
 
     private final WorkspaceMemberRepository memberRepository;
     private final SnapshotRepository snapshotRepository;
+    private final ConnectorRepository connectorRepository;
 
-    public WorkspaceAccessService(WorkspaceMemberRepository memberRepository, SnapshotRepository snapshotRepository) {
+    public WorkspaceAccessService(WorkspaceMemberRepository memberRepository,
+                                  SnapshotRepository snapshotRepository,
+                                  ConnectorRepository connectorRepository) {
         this.memberRepository = memberRepository;
         this.snapshotRepository = snapshotRepository;
+        this.connectorRepository = connectorRepository;
     }
 
     public WorkspaceMember requireWorkspace(UUID workspaceId, UUID userId) {
@@ -42,5 +48,17 @@ public class WorkspaceAccessService {
             throw ApiException.notFound("Snapshot not found");
         }
         return snapshot;
+    }
+
+    public Connector requireConnector(UUID connectorId, UUID userId) {
+        if (connectorId == null || userId == null) {
+            throw ApiException.notFound("Connector not found");
+        }
+        Connector connector = connectorRepository.findById(connectorId)
+                .orElseThrow(() -> ApiException.notFound("Connector not found"));
+        if (!memberRepository.existsByWorkspaceIdAndUserId(connector.getWorkspaceId(), userId)) {
+            throw ApiException.notFound("Connector not found");
+        }
+        return connector;
     }
 }
