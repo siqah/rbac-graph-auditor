@@ -24,6 +24,7 @@ import {
   type ConnectorFormField,
   type ConnectorFormValues,
 } from '../lib/connectors';
+import { canWrite } from '../lib/permissions';
 import { useShell } from '../lib/shell';
 import type {
   Connector,
@@ -105,6 +106,7 @@ export function ConnectorsPage() {
   const { workspace, selectSnapshot } = useShell();
   const queryClient = useQueryClient();
   const syncBannerRef = useRef<HTMLElement | null>(null);
+  const canWriteWorkspace = canWrite(workspace.role);
 
   const [form, setForm] = useState<ConnectorFormValues>(() => createEmptyConnectorForm());
   const [errors, setErrors] = useState<ConnectorFormErrors>({});
@@ -228,7 +230,7 @@ export function ConnectorsPage() {
       <PageHeader
         eyebrow={`Connectors · ${workspace.name}`}
         title="Connectors"
-        description="Register AWS IAM or GitHub organization credentials and sync provider access data into snapshots. Every sync runs through the same validation and analysis pipeline as uploaded exports."
+        description="Register AWS IAM or GitHub organization credentials and sync provider access data into snapshots. Manual syncs and scheduled background pulls run through the same validation, drift detection and analysis pipeline as uploaded exports."
         actions={
           <Link to="/app/snapshots" className={buttonClass('secondary', 'sm')}>
             Snapshots
@@ -295,6 +297,86 @@ export function ConnectorsPage() {
                   ) : null}
                 </div>
               ) : null}
+              {lastSync.drift ? (
+                <div className="mt-3 rounded border border-line bg-canvas/60 p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-ink-400">
+                        Drift against previous connector snapshot
+                      </div>
+                      <p className="mt-1 text-[12px] leading-relaxed text-ink-600">
+                        {lastSync.drift.newFindingCount > 0
+                          ? `${pluralize(lastSync.drift.newFindingCount, 'new finding')} appeared`
+                          : 'No new findings appeared'}
+                        {lastSync.drift.resolvedFindingCount > 0
+                          ? ` and ${pluralize(lastSync.drift.resolvedFindingCount, 'finding')} resolved`
+                          : ''}
+                        .{' '}
+                        {lastSync.drift.newCriticalFindingCount > 0
+                          ? `${pluralize(lastSync.drift.newCriticalFindingCount, 'new critical finding')} logged to the audit trail.`
+                          : 'No new critical findings.'}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                      <Link to="/app/drift" className={buttonClass('secondary', 'sm')}>
+                        Compare drift
+                      </Link>
+                      <Link to="/app/evidence" className={buttonClass('secondary', 'sm')}>
+                        Evidence pack
+                      </Link>
+                    </div>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded border border-line bg-line sm:grid-cols-3 lg:grid-cols-5">
+                    {[
+                      {
+                        label: 'New findings',
+                        value: `+${lastSync.drift.newFindingCount}`,
+                        sub: `${lastSync.drift.newEscalationPathCount} paths · ${lastSync.drift.newCycleCount} cycles`,
+                      },
+                      {
+                        label: 'New critical findings',
+                        value: `+${lastSync.drift.newCriticalFindingCount}`,
+                        sub: `${lastSync.drift.resolvedCriticalFindingCount} critical resolved`,
+                      },
+                      {
+                        label: 'Resolved findings',
+                        value:
+                          lastSync.drift.resolvedFindingCount > 0
+                            ? `−${lastSync.drift.resolvedFindingCount}`
+                            : '0',
+                        sub: `${lastSync.drift.resolvedEscalationPathCount} paths · ${lastSync.drift.resolvedCycleCount} cycles`,
+                      },
+                      {
+                        label: 'Edges added / removed',
+                        value: `+${lastSync.drift.addedEdgeCount} / −${lastSync.drift.removedEdgeCount}`,
+                        sub: `${lastSync.drift.addedNodeCount} added · ${lastSync.drift.removedNodeCount} removed nodes`,
+                      },
+                      {
+                        label: 'New critical escalation paths',
+                        value: `+${lastSync.drift.newCriticalEscalationPathCount}`,
+                        sub: `${lastSync.drift.newHighEscalationPathCount} high · ${lastSync.drift.newShadowAdminCount} shadow admins`,
+                      },
+                    ].map((item) => (
+                      <div key={item.label} className="min-w-0 bg-paper px-2.5 py-2">
+                        <div className="font-mono text-[14px] font-semibold leading-none text-ink-950">
+                          {item.value}
+                        </div>
+                        <div className="mt-1.5 text-[10px] leading-tight text-ink-600">
+                          {item.label}
+                        </div>
+                        <div className="mt-0.5 font-mono text-[9.5px] leading-tight text-ink-400">
+                          {item.sub}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-3 rounded border border-dashed border-line px-3.5 py-2.5 text-[12px] leading-relaxed text-ink-500">
+                  First sync — no previous snapshot from this connector to compare. Future syncs report
+                  drift here and log new critical findings to the audit trail.
+                </div>
+              )}
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Link to="/app" className={buttonClass('primary', 'sm')}>
                   Open overview
@@ -305,6 +387,11 @@ export function ConnectorsPage() {
                 <Link to="/app/findings" className={buttonClass('secondary', 'sm')}>
                   View findings
                 </Link>
+                {!lastSync.drift ? (
+                  <Link to="/app/evidence" className={buttonClass('secondary', 'sm')}>
+                    Evidence pack
+                  </Link>
+                ) : null}
                 <span className="font-mono text-[10.5px] text-ink-400">Now set as the active snapshot.</span>
               </div>
             </div>
@@ -312,8 +399,17 @@ export function ConnectorsPage() {
         </section>
       ) : null}
 
+      {!canWriteWorkspace ? (
+        <Notice tone="info" title="Read-only access">
+          Connector registration, manual syncs and deletion require owner or editor access. You can review every
+          registered connector, its last sync time and its latest synced snapshot. Scheduled pulls and drift
+          detection continue in the background.
+        </Notice>
+      ) : null}
+
       <div className="grid items-start gap-5 lg:grid-cols-12">
         {/* Register connector */}
+        {canWriteWorkspace ? (
         <section className="panel p-5 sm:p-6 lg:col-span-5">
           <div className="border-b border-line pb-4">
             <div className="eyebrow">Register source</div>
@@ -487,22 +583,26 @@ export function ConnectorsPage() {
                 {createMutation.isPending ? 'Saving connector…' : 'Save connector'}
               </Button>
               <span className="text-[11.5px] leading-relaxed text-ink-400">
-                Syncs run on demand. Saved secrets stay write-only.
+                Syncs run on demand and on the background schedule. Saved secrets stay write-only.
               </span>
             </div>
           </form>
         </section>
+        ) : null}
 
         {/* Connector list */}
-        <section className="panel p-5 sm:p-6 lg:col-span-7">
+        <section
+          className={cn('panel p-5 sm:p-6', canWriteWorkspace ? 'lg:col-span-7' : 'lg:col-span-12')}
+        >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink-950">
                 Registered connectors
               </h2>
               <p className="mt-1 text-[12.5px] leading-relaxed text-ink-500">
-                Sync a connector to fetch a fresh snapshot. Earlier snapshots are kept and remain available for drift
-                and evidence review.
+                {canWriteWorkspace
+                  ? 'Sync a connector to fetch a fresh snapshot. Scheduled pulls run automatically; earlier snapshots are kept and remain available for drift and evidence review.'
+                  : 'Scheduled pulls refresh connectors automatically. Earlier snapshots are kept and remain available for drift and evidence review.'}
               </p>
             </div>
             <span className="rounded-sm border border-line bg-canvas px-2.5 py-1 font-mono text-[10.5px] text-ink-700">
@@ -542,7 +642,11 @@ export function ConnectorsPage() {
           ) : connectors.length === 0 ? (
             <EmptyState
               title="No connectors registered yet"
-              description="Register an AWS IAM or GitHub organization connector on the left to sync fresh access snapshots into this workspace. Uploaded snapshots stay available on the Snapshots page."
+              description={
+                canWriteWorkspace
+                  ? 'Register an AWS IAM or GitHub organization connector on the left to sync fresh access snapshots into this workspace. Uploaded snapshots stay available on the Snapshots page.'
+                  : 'No connectors are registered in this workspace yet. An owner or editor can register an AWS IAM or GitHub organization connector to sync fresh access snapshots automatically.'
+              }
               className="mt-5 border-0 bg-transparent py-8"
             />
           ) : (
@@ -582,55 +686,57 @@ export function ConnectorsPage() {
                             : ''}
                         </div>
                       </div>
-                      <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:justify-end">
-                        {confirming ? (
-                          <>
-                            <Button
-                              variant="danger"
-                              size="sm"
-                              loading={deleting}
-                              disabled={deleteMutation.isPending}
-                              onClick={() => deleteMutation.mutate(connector)}
-                              aria-label={`Confirm delete ${connector.name}`}
-                            >
-                              Confirm delete
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              disabled={deleteMutation.isPending}
-                              onClick={() => setConfirmDeleteId(null)}
-                              aria-label={`Cancel deleting ${connector.name}`}
-                            >
-                              Cancel
-                            </Button>
-                          </>
-                        ) : (
-                          <>
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              loading={syncing}
-                              disabled={busy}
-                              onClick={() => syncMutation.mutate(connector)}
-                            >
-                              {syncing ? 'Syncing…' : 'Sync now'}
-                            </Button>
-                            <Button
-                              variant="danger"
-                              size="sm"
-                              disabled={busy}
-                              onClick={() => {
-                                setActionError(null);
-                                setConfirmDeleteId(connector.id);
-                              }}
-                              aria-label={`Delete ${connector.name}`}
-                            >
-                              Delete
-                            </Button>
-                          </>
-                        )}
-                      </div>
+                      {canWriteWorkspace ? (
+                        <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:justify-end">
+                          {confirming ? (
+                            <>
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                loading={deleting}
+                                disabled={deleteMutation.isPending}
+                                onClick={() => deleteMutation.mutate(connector)}
+                                aria-label={`Confirm delete ${connector.name}`}
+                              >
+                                Confirm delete
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={deleteMutation.isPending}
+                                onClick={() => setConfirmDeleteId(null)}
+                                aria-label={`Cancel deleting ${connector.name}`}
+                              >
+                                Cancel
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                loading={syncing}
+                                disabled={busy}
+                                onClick={() => syncMutation.mutate(connector)}
+                              >
+                                {syncing ? 'Syncing…' : 'Sync now'}
+                              </Button>
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                disabled={busy}
+                                onClick={() => {
+                                  setActionError(null);
+                                  setConfirmDeleteId(connector.id);
+                                }}
+                                aria-label={`Delete ${connector.name}`}
+                              >
+                                Delete
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 );
@@ -647,8 +753,8 @@ export function ConnectorsPage() {
           How provider access becomes graph edges
         </h2>
         <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-ink-500">
-          Each sync converts provider data into the same node and edge model used by uploads, so escalation paths,
-          circular inheritance, shadow admins and drift work identically on connector snapshots.
+          Each manual or scheduled sync converts provider data into the same node and edge model used by uploads, so
+          escalation paths, circular inheritance, shadow admins and drift work identically on connector snapshots.
         </p>
         <div className="mt-4 border-t border-line">
           <div className="hidden gap-4 border-b border-line py-2 font-mono text-[9.5px] uppercase tracking-[0.14em] text-ink-400 md:grid md:grid-cols-[170px_minmax(0,1fr)_minmax(0,1.25fr)]">
@@ -679,8 +785,9 @@ export function ConnectorsPage() {
           </div>
         </div>
         <p className="mt-3 text-[11.5px] leading-relaxed text-ink-400">
-          Connector syncs create ordinary snapshots and never modify or delete earlier snapshots. Deleting a connector
-          removes its encrypted configuration but keeps the snapshots it already produced.
+          Manual and scheduled connector syncs create ordinary snapshots and never modify or delete earlier snapshots.
+          New critical findings are logged and recorded in the audit log. Deleting a connector removes its encrypted
+          configuration but keeps the snapshots it already produced.
         </p>
       </section>
     </div>

@@ -18,6 +18,7 @@ import {
 } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { canWrite } from '../lib/permissions';
 import {
   EDGE_TYPE_LABEL,
   NODE_TYPE_META,
@@ -151,6 +152,7 @@ function GuideCard({
 export function SnapshotsPage() {
   const { demoEnabled } = useAuth();
   const { workspace, snapshots, selectedSnapshotId, selectSnapshot } = useShell();
+  const canWriteWorkspace = canWrite(workspace.role);
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const uploadRef = useRef<HTMLDivElement | null>(null);
@@ -288,17 +290,33 @@ export function SnapshotsPage() {
       <PageHeader
         eyebrow={`Snapshots · ${workspace.name}`}
         title="Snapshots & ingest"
-        description={demoEnabled
-          ? 'Upload JSON or CSV IAM exports, seed the enterprise demo, and choose which snapshot powers the overview, graph explorer and findings.'
-          : 'Upload JSON or CSV IAM exports and choose which snapshot powers the overview, graph explorer and findings.'}
+        description={
+          canWriteWorkspace
+            ? demoEnabled
+              ? 'Upload JSON or CSV IAM exports, seed the enterprise demo, and choose which snapshot powers the overview, graph explorer and findings.'
+              : 'Upload JSON or CSV IAM exports and choose which snapshot powers the overview, graph explorer and findings.'
+            : 'Review the snapshots captured for this workspace, choose which one powers the overview, graph explorer and findings, and open its printable evidence pack.'
+        }
         actions={
           activeSnapshot ? (
-            <Link to="/app/graph" className={buttonClass('secondary', 'sm')}>
-              Open active snapshot in graph
-            </Link>
+            <>
+              <Link to="/app/evidence" className={buttonClass('secondary', 'sm')}>
+                Evidence pack
+              </Link>
+              <Link to="/app/graph" className={buttonClass('secondary', 'sm')}>
+                Open active snapshot in graph
+              </Link>
+            </>
           ) : undefined
         }
       />
+
+      {!canWriteWorkspace ? (
+        <Notice tone="info" title="Read-only access">
+          You are a viewer in this workspace, so uploads, demo datasets and connectors are managed by owners and
+          editors. You can still inspect every snapshot and export evidence as CSV or print view.
+        </Notice>
+      ) : null}
 
       {/* Success banners */}
       {lastIngest ? (
@@ -406,7 +424,7 @@ export function SnapshotsPage() {
         </section>
       ) : null}
 
-      {snapshots.length === 0 ? (
+      {canWriteWorkspace && snapshots.length === 0 ? (
         <Notice tone="info" title="No snapshots in this workspace yet">
           {demoEnabled
             ? 'Start with the enterprise demo on the right to explore every feature instantly, or upload your own JSON or CSV export on the left.'
@@ -414,6 +432,7 @@ export function SnapshotsPage() {
         </Notice>
       ) : null}
 
+      {canWriteWorkspace ? (
       <div className="grid items-start gap-5 lg:grid-cols-12">
         {/* Upload */}
         <section
@@ -617,6 +636,7 @@ export function SnapshotsPage() {
         </section>
         ) : null}
       </div>
+      ) : null}
 
       {/* Snapshot list */}
       <section className="panel p-5 sm:p-6">
@@ -626,7 +646,8 @@ export function SnapshotsPage() {
               Snapshots in this workspace
             </h2>
             <p className="mt-1 text-[12.5px] leading-relaxed text-ink-500">
-              Newest first. The active snapshot drives the overview, graph explorer, findings and top-bar selector.
+              Newest first. The active snapshot drives the overview, graph explorer, findings, evidence pack and top-bar
+              selector.
             </p>
           </div>
           <span className="rounded-sm border border-line bg-canvas px-2.5 py-1 font-mono text-[10.5px] text-ink-700">
@@ -637,9 +658,13 @@ export function SnapshotsPage() {
         {snapshots.length === 0 ? (
           <EmptyState
             title="No snapshots stored yet"
-            description={demoEnabled
-              ? 'Load the enterprise demo or upload a JSON/CSV export above — it will show up here within a second.'
-              : 'Upload a JSON/CSV export above — it will show up here within a second.'}
+            description={
+              canWriteWorkspace
+                ? demoEnabled
+                  ? 'Load the enterprise demo or upload a JSON/CSV export above — it will show up here within a second.'
+                  : 'Upload a JSON/CSV export above — it will show up here within a second.'
+                : 'No snapshots have been added to this workspace yet. An owner or editor can upload an export, load the demo dataset or sync a connector.'
+            }
             className="mt-5 border-0 bg-transparent py-8"
           />
         ) : (
@@ -650,7 +675,7 @@ export function SnapshotsPage() {
               <span className="text-right">Nodes</span>
               <span className="text-right">Edges</span>
               <span>ID</span>
-              <span className="w-[164px] text-right">Actions</span>
+              <span className="w-[244px] text-right">Actions</span>
             </div>
             <div className="space-y-1.5">
               {snapshots.map((snapshot) => {
@@ -721,7 +746,7 @@ export function SnapshotsPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-end gap-1.5">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
                       {!active ? (
                         <Button variant="secondary" size="sm" onClick={() => selectSnapshot(snapshot.id)}>
                           Set active
@@ -735,6 +760,14 @@ export function SnapshotsPage() {
                       >
                         Graph →
                       </Link>
+                      <Link
+                        to="/app/evidence"
+                        onClick={() => selectSnapshot(snapshot.id)}
+                        className={buttonClass('ghost', 'sm', 'px-2.5')}
+                        title="Open evidence pack for this snapshot"
+                      >
+                        Evidence →
+                      </Link>
                     </div>
                   </div>
                 );
@@ -745,6 +778,7 @@ export function SnapshotsPage() {
       </section>
 
       {/* Format guide */}
+      {canWriteWorkspace ? (
       <div className="space-y-4">
         <div>
           <div className="eyebrow">Ingest formats</div>
@@ -851,6 +885,7 @@ export function SnapshotsPage() {
           </div>
         </section>
       </div>
+      ) : null}
     </div>
   );
 }

@@ -509,6 +509,9 @@ export function OverviewPage() {
             <Link to="/app/findings" className={buttonClass('secondary', 'sm')}>
               Findings
             </Link>
+            <Link to="/app/evidence" className={buttonClass('secondary', 'sm')}>
+              Evidence pack
+            </Link>
             {snapshots.length > 1 ? (
               <Link to="/app/drift" className={buttonClass('secondary', 'sm')}>
                 View drift

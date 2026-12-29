@@ -3,7 +3,7 @@ export type Sensitivity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 export type EdgeType = 'MEMBER_OF' | 'ASSUMES' | 'GRANTS' | 'CAN_READ' | 'CAN_WRITE' | 'CAN_DELETE' | 'CAN_ADMIN';
 export type FindingType = 'ESCALATION_PATH' | 'CYCLE' | 'SHADOW_ADMIN';
 export type Severity = 'CRITICAL' | 'HIGH' | 'MEDIUM';
-export type MemberRole = 'OWNER' | 'ADMIN' | 'ANALYST' | 'VIEWER';
+export type MemberRole = 'OWNER' | 'EDITOR' | 'VIEWER';
 export type ConnectorType = 'AWS_IAM' | 'GITHUB_ORG';
 
 export interface User {
@@ -16,6 +16,14 @@ export interface Workspace {
   id: string;
   name: string;
   role: MemberRole;
+}
+
+export interface Member {
+  userId: string;
+  email: string;
+  displayName: string;
+  role: MemberRole;
+  joinedAt: string;
 }
 
 export interface AuthResponse {
@@ -159,6 +167,7 @@ export interface ConnectorSyncResponse {
   snapshot: Snapshot;
   warnings: string[];
   summary: AnalysisSummary;
+  drift: DriftSummary | null;
 }
 
 export interface DemoLoadResponse {
@@ -256,4 +265,32 @@ export interface DriftReport {
   removedEdges: DriftEdge[];
   newFindings: DriftFinding[];
   resolvedFindings: DriftFinding[];
+}
+
+export interface AuditLogEntry {
+  id: string;
+  workspaceId: string;
+  actorUserId: string | null;
+  actorLabel: string;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  summary: string;
+  metadata: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface EvidenceReport {
+  generatedAt: string;
+  workspace: { id: string; name: string };
+  generatedBy: {
+    userId: string;
+    email: string;
+    displayName: string;
+    role: MemberRole;
+  };
+  snapshot: Snapshot;
+  summary: AnalysisSummary;
+  findings: Finding[];
+  blastRadius: BlastRadiusEntry[];
 }

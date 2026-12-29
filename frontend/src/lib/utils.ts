@@ -52,8 +52,7 @@ export function initials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-export function downloadTextFile(filename: string, content: string, mime = 'text/plain'): void {
-  const blob = new Blob([content], { type: `${mime};charset=utf-8` });
+export function downloadBlob(filename: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -62,6 +61,10 @@ export function downloadTextFile(filename: string, content: string, mime = 'text
   anchor.click();
   anchor.remove();
   URL.revokeObjectURL(url);
+}
+
+export function downloadTextFile(filename: string, content: string, mime = 'text/plain'): void {
+  downloadBlob(filename, new Blob([content], { type: `${mime};charset=utf-8` }));
 }
 
 export function clampPercent(value: number, max: number): number {

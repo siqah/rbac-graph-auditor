@@ -17,6 +17,7 @@ import {
 } from '../components/ui';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { canWrite } from '../lib/permissions';
 import { SEVERITY_META, edgeTripleKey, edgeTypeLabel } from '../lib/presentation';
 import { useShell } from '../lib/shell';
 import type { DriftEdge, DriftFinding, DriftReport, DriftSummary, Snapshot } from '../lib/types';
@@ -652,6 +653,8 @@ export function DriftPage() {
     selectSnapshot,
   } = useShell();
 
+  const canWriteWorkspace = canWrite(workspace.role);
+
   const [baseId, setBaseId] = useState<string | null>(null);
   const [compareId, setCompareId] = useState<string | null>(null);
 
@@ -738,9 +741,11 @@ export function DriftPage() {
         <NoSnapshots
           title="Drift needs two snapshots"
           description={
-            demoEnabled
-              ? 'This workspace has no snapshots yet. Load the 60-node enterprise demo to get a baseline and a post-change snapshot, or upload two exports of your own.'
-              : 'This workspace has no snapshots yet. Upload two exports of your own to compare them.'
+            canWriteWorkspace
+              ? demoEnabled
+                ? 'This workspace has no snapshots yet. Load the 60-node enterprise demo to get a baseline and a post-change snapshot, or upload two exports of your own.'
+                : 'This workspace has no snapshots yet. Upload two exports of your own to compare them.'
+              : 'This workspace has no snapshots yet. An owner or editor needs to add two snapshots before drift can be compared.'
           }
         />
       </div>
@@ -757,16 +762,28 @@ export function DriftPage() {
         />
         <EmptyState
           title="Drift needs two snapshots"
-          description={`This workspace has ${pluralize(snapshots.length, 'snapshot')}. ${demoEnabled ? 'Add the enterprise demo pair — a baseline and a post-change snapshot — or upload' : 'Upload'} another export to compare against ${snapshots[0].label}.`}
+          description={
+            canWriteWorkspace
+              ? `This workspace has ${pluralize(snapshots.length, 'snapshot')}. ${demoEnabled ? 'Add the enterprise demo pair — a baseline and a post-change snapshot — or upload' : 'Upload'} another export to compare against ${snapshots[0].label}.`
+              : `This workspace has ${pluralize(snapshots.length, 'snapshot')}. Drift needs two snapshots to compare — ask an owner or editor to add another one.`
+          }
         >
-          {demoEnabled ? (
-            <Button loading={demoMutation.isPending} onClick={() => demoMutation.mutate()}>
-              {demoMutation.isPending ? 'Seeding demo snapshots…' : 'Load enterprise demo pair'}
-            </Button>
-          ) : null}
-          <Link to="/app/snapshots#upload" className={buttonClass('secondary', 'md')}>
-            Upload a snapshot
-          </Link>
+          {canWriteWorkspace ? (
+            <>
+              {demoEnabled ? (
+                <Button loading={demoMutation.isPending} onClick={() => demoMutation.mutate()}>
+                  {demoMutation.isPending ? 'Seeding demo snapshots…' : 'Load enterprise demo pair'}
+                </Button>
+              ) : null}
+              <Link to="/app/snapshots#upload" className={buttonClass('secondary', 'md')}>
+                Upload a snapshot
+              </Link>
+            </>
+          ) : (
+            <Link to="/app/snapshots" className={buttonClass('secondary', 'md')}>
+              View snapshots
+            </Link>
+          )}
         </EmptyState>
         {demoMutation.isError ? (
           <Notice tone="error">{errorMessage(demoMutation.error)}</Notice>

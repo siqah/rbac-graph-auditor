@@ -3,8 +3,8 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { ROLE_META, canWrite } from '../lib/permissions';
 import { useShellData } from '../lib/shell';
-import type { MemberRole } from '../lib/types';
 import { cn, initials, timeAgo } from '../lib/utils';
 import { Logo, LogoMark } from './Logo';
 
@@ -15,14 +15,10 @@ const PAGE_TITLES: Array<{ match: (pathname: string) => boolean; title: string }
   { match: (p) => p.startsWith('/app/drift'), title: 'Snapshot drift' },
   { match: (p) => p.startsWith('/app/snapshots'), title: 'Snapshots' },
   { match: (p) => p.startsWith('/app/connectors'), title: 'Connectors' },
+  { match: (p) => p.startsWith('/app/evidence'), title: 'Evidence pack' },
+  { match: (p) => p.startsWith('/app/audit'), title: 'Audit log' },
+  { match: (p) => p.startsWith('/app/team'), title: 'Team' },
 ];
-
-const ROLE_BADGE: Record<MemberRole, string> = {
-  OWNER: 'border-ink-950 bg-ink-950 text-paper',
-  ADMIN: 'border-line-strong bg-mist text-ink-900',
-  ANALYST: 'border-line bg-paper text-ink-700',
-  VIEWER: 'border-line bg-paper text-ink-500',
-};
 
 interface NavItem {
   to: string;
@@ -107,6 +103,11 @@ export function AppShell() {
     { to: '/app/snapshots', label: 'Snapshots', index: '05' },
     { to: '/app/connectors', label: 'Connectors', index: '06' },
   ];
+  const governanceNav: NavItem[] = [
+    { to: '/app/evidence', label: 'Evidence pack', index: '07' },
+    { to: '/app/audit', label: 'Audit log', index: '08' },
+    { to: '/app/team', label: 'Team', index: '09' },
+  ];
 
   const pageTitle = PAGE_TITLES.find((entry) => entry.match(location.pathname))?.title ?? 'Console';
 
@@ -132,6 +133,9 @@ export function AppShell() {
       </div>
     );
   }
+
+  const canWriteWorkspace = canWrite(workspace.role);
+  const roleMeta = ROLE_META[workspace.role] ?? ROLE_META.VIEWER;
 
   const sidebarContent = (onNavigate?: () => void) => (
     <>
@@ -175,8 +179,9 @@ export function AppShell() {
           <span
             className={cn(
               'border px-1.5 py-0.5 font-mono text-[9px] font-medium uppercase tracking-[0.1em]',
-              ROLE_BADGE[workspace.role] ?? ROLE_BADGE.VIEWER,
+              roleMeta.badgeClass,
             )}
+            title={roleMeta.description}
           >
             {workspace.role}
           </span>
@@ -196,6 +201,14 @@ export function AppShell() {
         <div className="mt-6 font-mono text-[9.5px] uppercase tracking-[0.2em] text-ink-400">Data</div>
         <div className="mt-2 border-t border-line">
           {dataNav.map((item) => (
+            <NavEntry key={item.to} item={item} onNavigate={onNavigate} />
+          ))}
+        </div>
+        <div className="mt-6 font-mono text-[9.5px] uppercase tracking-[0.2em] text-ink-400">
+          Governance
+        </div>
+        <div className="mt-2 border-t border-line">
+          {governanceNav.map((item) => (
             <NavEntry key={item.to} item={item} onNavigate={onNavigate} />
           ))}
         </div>
@@ -227,18 +240,18 @@ export function AppShell() {
   );
 
   return (
-    <div className="flex min-h-screen w-full bg-canvas">
+    <div className="flex min-h-screen w-full bg-canvas print:block print:min-h-0 print:bg-white">
       {/* Mobile navigation backdrop */}
       {mobileOpen ? (
         <div
-          className="fixed inset-0 z-40 bg-ink-950/35 lg:hidden"
+          className="fixed inset-0 z-40 bg-ink-950/35 lg:hidden print:hidden"
           onClick={() => setMobileOpen(false)}
           aria-hidden="true"
         />
       ) : null}
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-[272px] flex-col border-r border-line bg-paper transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:shrink-0 lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-50 flex w-[272px] flex-col border-r border-line bg-paper transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:shrink-0 lg:translate-x-0 print:hidden',
           mobileOpen ? 'translate-x-0' : '-translate-x-full',
         )}
       >
@@ -246,7 +259,7 @@ export function AppShell() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-line bg-paper px-4 sm:px-6 lg:px-7">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-line bg-paper px-4 sm:px-6 lg:px-7 print:hidden">
           <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
@@ -294,19 +307,21 @@ export function AppShell() {
             ) : (
               <span className="hidden text-xs text-ink-400 sm:inline">No snapshots yet</span>
             )}
-            <Link
-              to="/app/snapshots#upload"
-              className="inline-flex h-9 shrink-0 items-center justify-center rounded border border-line bg-paper px-3 font-mono text-[9.5px] uppercase tracking-[0.08em] text-ink-700 transition-colors hover:border-line-strong hover:bg-mist hover:text-ink-950"
-              title="Upload a snapshot"
-              aria-label="Upload a snapshot"
-            >
-              + Upload
-            </Link>
+            {canWriteWorkspace ? (
+              <Link
+                to="/app/snapshots#upload"
+                className="inline-flex h-9 shrink-0 items-center justify-center rounded border border-line bg-paper px-3 font-mono text-[9.5px] uppercase tracking-[0.08em] text-ink-700 transition-colors hover:border-line-strong hover:bg-mist hover:text-ink-950"
+                title="Upload a snapshot"
+                aria-label="Upload a snapshot"
+              >
+                + Upload
+              </Link>
+            ) : null}
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-5 sm:px-6 lg:px-7 lg:py-6">
-          <div className="mx-auto w-full max-w-[1560px]">
+        <main className="flex-1 px-4 py-5 sm:px-6 lg:px-7 lg:py-6 print:p-0">
+          <div className="mx-auto w-full max-w-[1560px] print:max-w-none">
             <Outlet />
           </div>
         </main>

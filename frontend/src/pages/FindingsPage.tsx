@@ -247,6 +247,9 @@ export function FindingsPage() {
             >
               Export filtered
             </button>
+            <Link to="/app/evidence" className={buttonClass('secondary', 'sm')}>
+              Evidence pack
+            </Link>
             <Link
               to={selected ? `/app/graph?finding=${encodeURIComponent(selected.key)}` : '/app/graph'}
               className={buttonClass('primary', 'sm')}

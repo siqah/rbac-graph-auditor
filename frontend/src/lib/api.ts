@@ -1,5 +1,6 @@
 import type {
   AnalysisResponse,
+  AuditLogEntry,
   AuthConfig,
   AuthResponse,
   Connector,
@@ -7,9 +8,12 @@ import type {
   CreateConnectorInput,
   DemoLoadResponse,
   DriftReport,
+  EvidenceReport,
   GraphResponse,
   IngestResponse,
   MeResponse,
+  Member,
+  MemberRole,
   SimulationRequest,
   SimulationResponse,
   Snapshot,
@@ -144,6 +148,52 @@ function jsonBody(value: unknown): string {
   return JSON.stringify(value);
 }
 
+export interface DownloadedFile {
+  fileName: string | null;
+  blob: Blob;
+}
+
+function parseFileName(disposition: string | null): string | null {
+  if (!disposition) return null;
+  const match = /filename\*?=(?:UTF-8''|")?([^";]+)"?/i.exec(disposition);
+  if (!match) return null;
+  const raw = match[1].trim();
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+async function requestBlob(path: string, accept: string): Promise<DownloadedFile> {
+  const options: RequestInit = { method: 'GET', headers: { Accept: accept } };
+  let response = await send(path, options);
+  if (response.status === 401) {
+    const refreshed = await refreshSessionCookie();
+    if (refreshed) {
+      response = await send(path, options);
+    }
+  }
+  if (!response.ok) {
+    const body = await readBody(response);
+    let message = defaultMessage(response.status);
+    if (body && typeof body === 'object' && 'message' in body) {
+      const candidate = (body as { message?: unknown }).message;
+      if (typeof candidate === 'string' && candidate.trim().length > 0) {
+        message = candidate;
+      }
+    }
+    if (response.status === 401) {
+      window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT));
+    }
+    throw new ApiError(message, response.status);
+  }
+  return {
+    fileName: parseFileName(response.headers.get('content-disposition')),
+    blob: await response.blob(),
+  };
+}
+
 export interface RegisterInput {
   email: string;
   password: string;
@@ -257,5 +307,42 @@ export const api = {
     return request<void>(`/api/connectors/${connectorId}`, {
       method: 'DELETE',
     });
+  },
+
+  listMembers(workspaceId: string): Promise<Member[]> {
+    return request<Member[]>(`/api/workspaces/${workspaceId}/members`);
+  },
+
+  addMember(workspaceId: string, input: { email: string; role: MemberRole }): Promise<Member> {
+    return request<Member>(`/api/workspaces/${workspaceId}/members`, {
+      method: 'POST',
+      body: jsonBody(input),
+    });
+  },
+
+  updateMemberRole(workspaceId: string, userId: string, role: MemberRole): Promise<Member> {
+    return request<Member>(`/api/workspaces/${workspaceId}/members/${userId}`, {
+      method: 'PATCH',
+      body: jsonBody({ role }),
+    });
+  },
+
+  removeMember(workspaceId: string, userId: string): Promise<void> {
+    return request<void>(`/api/workspaces/${workspaceId}/members/${userId}`, {
+      method: 'DELETE',
+    });
+  },
+
+  listAuditLogs(workspaceId: string, limit = 50): Promise<AuditLogEntry[]> {
+    const query = new URLSearchParams({ limit: String(limit) });
+    return request<AuditLogEntry[]>(`/api/workspaces/${workspaceId}/audit-logs?${query.toString()}`);
+  },
+
+  getEvidence(snapshotId: string): Promise<EvidenceReport> {
+    return request<EvidenceReport>(`/api/snapshots/${snapshotId}/evidence`);
+  },
+
+  exportEvidenceCsv(snapshotId: string): Promise<DownloadedFile> {
+    return requestBlob(`/api/snapshots/${snapshotId}/evidence.csv`, 'text/csv');
   },
 };

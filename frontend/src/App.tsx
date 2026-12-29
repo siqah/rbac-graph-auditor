@@ -4,8 +4,10 @@ import { AppShell } from './components/AppShell';
 import { LogoMark } from './components/Logo';
 import { buttonClass } from './components/ui';
 import { useAuth } from './lib/auth';
+import { AuditPage } from './pages/AuditPage';
 import { ConnectorsPage } from './pages/ConnectorsPage';
 import { DriftPage } from './pages/DriftPage';
+import { EvidencePage } from './pages/EvidencePage';
 import { FindingsPage } from './pages/FindingsPage';
 import { GraphExplorerPage } from './pages/GraphExplorerPage';
 import { LandingPage } from './pages/LandingPage';
@@ -13,6 +15,7 @@ import { LoginPage } from './pages/LoginPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { SnapshotsPage } from './pages/SnapshotsPage';
+import { TeamPage } from './pages/TeamPage';
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { status } = useAuth();
@@ -86,6 +89,9 @@ export default function App() {
           <Route path="/app/drift" element={<DriftPage />} />
           <Route path="/app/snapshots" element={<SnapshotsPage />} />
           <Route path="/app/connectors" element={<ConnectorsPage />} />
+          <Route path="/app/evidence" element={<EvidencePage />} />
+          <Route path="/app/audit" element={<AuditPage />} />
+          <Route path="/app/team" element={<TeamPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

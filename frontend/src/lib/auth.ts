@@ -19,6 +19,7 @@ export interface AuthValue {
   register: (input: RegisterInput) => Promise<void>;
   startDemo: () => Promise<void>;
   logout: () => Promise<void>;
+  refreshSession: () => Promise<void>;
   setActiveWorkspace: (workspaceId: string) => void;
 }
 
@@ -179,6 +180,7 @@ export function useAuth(): AuthValue {
       register: current.register,
       startDemo: current.startDemo,
       logout: current.logout,
+      refreshSession: current.refreshSession,
       setActiveWorkspace: current.setActiveWorkspace,
     })),
   );

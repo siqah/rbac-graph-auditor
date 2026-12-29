@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { canWrite } from '../lib/permissions';
 import { useShell } from '../lib/shell';
 import { errorMessage } from '../lib/utils';
 import { Button, Notice, buttonClass } from './ui';
@@ -16,11 +17,15 @@ export function NoSnapshots({
   const { demoEnabled } = useAuth();
   const { workspace, selectSnapshot } = useShell();
   const queryClient = useQueryClient();
+  const canWriteWorkspace = canWrite(workspace.role);
+  const demoAvailable = demoEnabled && canWriteWorkspace;
   const copy =
     description ??
-    (demoEnabled
-      ? 'Load the 60-node Northwind Logistics enterprise demo — a baseline and a post-change snapshot designed to show drift — or upload your own IAM export as JSON or CSV.'
-      : 'Upload your own IAM export as JSON or CSV to start analyzing escalation paths, blast radius and drift.');
+    (!canWriteWorkspace
+      ? 'This workspace has no snapshots yet. Snapshots are added by owners and editors — through an upload, the demo dataset or a connector. Once one exists you can review findings, drift and evidence here.'
+      : demoEnabled
+        ? 'Load the 60-node Northwind Logistics enterprise demo — a baseline and a post-change snapshot designed to show drift — or upload your own IAM export as JSON or CSV.'
+        : 'Upload your own IAM export as JSON or CSV to start analyzing escalation paths, blast radius and drift.');
 
   const demoMutation = useMutation({
     mutationFn: () => api.loadDemo(workspace.id),
@@ -45,7 +50,7 @@ export function NoSnapshots({
         <p className="mx-auto mt-3 max-w-xl text-[13.5px] leading-relaxed text-ink-500">{copy}</p>
 
         <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          {demoEnabled ? (
+          {demoAvailable ? (
             <Button
               size="lg"
               loading={demoMutation.isPending}
@@ -55,12 +60,25 @@ export function NoSnapshots({
               {demoMutation.isPending ? 'Seeding demo workspace…' : 'Load 60-node enterprise demo'}
             </Button>
           ) : null}
-          <Link
-            to="/app/snapshots#upload"
-            className={buttonClass(demoEnabled ? 'secondary' : 'primary', 'lg', 'w-full sm:w-auto')}
-          >
-            Upload JSON or CSV
-          </Link>
+          {canWriteWorkspace ? (
+            <Link
+              to="/app/snapshots#upload"
+              className={buttonClass(
+                demoAvailable ? 'secondary' : 'primary',
+                'lg',
+                'w-full sm:w-auto',
+              )}
+            >
+              Upload JSON or CSV
+            </Link>
+          ) : (
+            <Link
+              to="/app/team"
+              className={buttonClass('secondary', 'lg', 'w-full sm:w-auto')}
+            >
+              View workspace roles
+            </Link>
+          )}
         </div>
 
         {demoMutation.isError ? (
@@ -69,18 +87,20 @@ export function NoSnapshots({
           </Notice>
         ) : null}
       </div>
-      <dl className="grid grid-cols-1 divide-y divide-line border-t border-line text-left sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        {[
-          ['Dataset', '60 nodes · 68 edges'],
-          ['Snapshots', 'Baseline + post-change'],
-          ['Analysis', 'Findings in under a second'],
-        ].map(([label, value]) => (
-          <div key={label} className="px-6 py-4 sm:px-8">
-            <dt className="font-mono text-[9px] uppercase tracking-[0.16em] text-ink-400">{label}</dt>
-            <dd className="mt-1 font-mono text-[11.5px] text-ink-800">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      {canWriteWorkspace ? (
+        <dl className="grid grid-cols-1 divide-y divide-line border-t border-line text-left sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          {[
+            ['Dataset', '60 nodes · 68 edges'],
+            ['Snapshots', 'Baseline + post-change'],
+            ['Analysis', 'Findings in under a second'],
+          ].map(([label, value]) => (
+            <div key={label} className="px-6 py-4 sm:px-8">
+              <dt className="font-mono text-[9px] uppercase tracking-[0.16em] text-ink-400">{label}</dt>
+              <dd className="mt-1 font-mono text-[11.5px] text-ink-800">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
     </div>
   );
 }
