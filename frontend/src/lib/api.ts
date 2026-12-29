@@ -2,6 +2,9 @@ import type {
   AnalysisResponse,
   AuthConfig,
   AuthResponse,
+  Connector,
+  ConnectorSyncResponse,
+  CreateConnectorInput,
   DemoLoadResponse,
   DriftReport,
   GraphResponse,
@@ -69,10 +72,14 @@ function defaultMessage(status: number): string {
       return 'You do not have permission to do that.';
     case 404:
       return 'We could not find what you were looking for.';
+    case 409:
+      return 'That conflicts with existing data.';
     case 413:
       return 'That file is too large. The maximum upload size is 5 MB.';
     case 429:
       return 'Too many requests. Please wait a moment and try again.';
+    case 502:
+      return 'The provider request failed. Check the credentials and try again.';
     default:
       return 'Something went wrong. Please try again.';
   }
@@ -226,5 +233,29 @@ export const api = {
   drift(workspaceId: string, baseId: string, compareId: string): Promise<DriftReport> {
     const query = new URLSearchParams({ base: baseId, compare: compareId });
     return request<DriftReport>(`/api/workspaces/${workspaceId}/drift?${query.toString()}`);
+  },
+
+  listConnectors(workspaceId: string): Promise<Connector[]> {
+    const query = new URLSearchParams({ workspaceId });
+    return request<Connector[]>(`/api/connectors?${query.toString()}`);
+  },
+
+  createConnector(input: CreateConnectorInput): Promise<Connector> {
+    return request<Connector>('/api/connectors', {
+      method: 'POST',
+      body: jsonBody(input),
+    });
+  },
+
+  syncConnector(connectorId: string): Promise<ConnectorSyncResponse> {
+    return request<ConnectorSyncResponse>(`/api/connectors/${connectorId}/sync`, {
+      method: 'POST',
+    });
+  },
+
+  deleteConnector(connectorId: string): Promise<void> {
+    return request<void>(`/api/connectors/${connectorId}`, {
+      method: 'DELETE',
+    });
   },
 };

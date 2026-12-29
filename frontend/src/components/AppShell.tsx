@@ -14,6 +14,7 @@ const PAGE_TITLES: Array<{ match: (pathname: string) => boolean; title: string }
   { match: (p) => p.startsWith('/app/findings'), title: 'Findings' },
   { match: (p) => p.startsWith('/app/drift'), title: 'Snapshot drift' },
   { match: (p) => p.startsWith('/app/snapshots'), title: 'Snapshots' },
+  { match: (p) => p.startsWith('/app/connectors'), title: 'Connectors' },
 ];
 
 const ROLE_BADGE: Record<MemberRole, string> = {
@@ -102,7 +103,10 @@ export function AppShell() {
     { to: '/app/findings', label: 'Findings', index: '03', badge: criticalCount },
     { to: '/app/drift', label: 'Snapshot drift', index: '04' },
   ];
-  const dataNav: NavItem[] = [{ to: '/app/snapshots', label: 'Snapshots', index: '05' }];
+  const dataNav: NavItem[] = [
+    { to: '/app/snapshots', label: 'Snapshots', index: '05' },
+    { to: '/app/connectors', label: 'Connectors', index: '06' },
+  ];
 
   const pageTitle = PAGE_TITLES.find((entry) => entry.match(location.pathname))?.title ?? 'Console';
 

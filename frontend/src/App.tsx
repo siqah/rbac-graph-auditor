@@ -4,6 +4,7 @@ import { AppShell } from './components/AppShell';
 import { LogoMark } from './components/Logo';
 import { buttonClass } from './components/ui';
 import { useAuth } from './lib/auth';
+import { ConnectorsPage } from './pages/ConnectorsPage';
 import { DriftPage } from './pages/DriftPage';
 import { FindingsPage } from './pages/FindingsPage';
 import { GraphExplorerPage } from './pages/GraphExplorerPage';
@@ -84,6 +85,7 @@ export default function App() {
           <Route path="/app/findings" element={<FindingsPage />} />
           <Route path="/app/drift" element={<DriftPage />} />
           <Route path="/app/snapshots" element={<SnapshotsPage />} />
+          <Route path="/app/connectors" element={<ConnectorsPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

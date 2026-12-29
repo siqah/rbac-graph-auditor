@@ -4,6 +4,7 @@ export type EdgeType = 'MEMBER_OF' | 'ASSUMES' | 'GRANTS' | 'CAN_READ' | 'CAN_WR
 export type FindingType = 'ESCALATION_PATH' | 'CYCLE' | 'SHADOW_ADMIN';
 export type Severity = 'CRITICAL' | 'HIGH' | 'MEDIUM';
 export type MemberRole = 'OWNER' | 'ADMIN' | 'ANALYST' | 'VIEWER';
+export type ConnectorType = 'AWS_IAM' | 'GITHUB_ORG';
 
 export interface User {
   id: string;
@@ -130,6 +131,31 @@ export interface AnalysisResponse {
 }
 
 export interface IngestResponse {
+  snapshot: Snapshot;
+  warnings: string[];
+  summary: AnalysisSummary;
+}
+
+export interface Connector {
+  id: string;
+  workspaceId: string;
+  name: string;
+  type: ConnectorType;
+  summary: Record<string, unknown>;
+  createdAt: string;
+  lastSyncedAt: string | null;
+  lastSnapshotId: string | null;
+}
+
+export interface CreateConnectorInput {
+  workspaceId: string;
+  name: string;
+  type: ConnectorType;
+  config: Record<string, string>;
+}
+
+export interface ConnectorSyncResponse {
+  connector: Connector;
   snapshot: Snapshot;
   warnings: string[];
   summary: AnalysisSummary;
