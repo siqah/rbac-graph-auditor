@@ -7,7 +7,7 @@ import java.util.List;
 
 @ConfigurationProperties(prefix = "app")
 public record AppProperties(Jwt jwt, Cors cors, Cookies cookies, Demo demo, RateLimit rateLimit,
-                            Encryption encryption) {
+                            Encryption encryption, Scheduler scheduler) {
 
     public record Jwt(
             String secret,
@@ -38,5 +38,12 @@ public record AppProperties(Jwt jwt, Cors cors, Cookies cookies, Demo demo, Rate
     ) {
         public record Limit(int limit, Duration window) {
         }
+    }
+
+    public record Scheduler(
+            boolean enabled,
+            Duration connectorSyncInterval,
+            Duration connectorSyncInitialDelay
+    ) {
     }
 }

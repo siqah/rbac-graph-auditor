@@ -8,5 +8,7 @@ import java.util.UUID;
 public interface ConnectorRepository extends JpaRepository<Connector, UUID> {
     List<Connector> findByWorkspaceIdOrderByCreatedAtDesc(UUID workspaceId);
 
+    List<Connector> findAllByOrderByCreatedAtAsc();
+
     boolean existsByWorkspaceIdAndNameIgnoreCase(UUID workspaceId, String name);
 }

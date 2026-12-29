@@ -69,5 +69,10 @@ app:
     demo:
       limit: ${APP_RATE_LIMIT_DEMO:10}
       window: ${APP_RATE_LIMIT_DEMO_WINDOW:10m}
+  scheduler:
+    # Background connector pulls run through @Scheduled and record drift/audit entries.
+    enabled: ${APP_SCHEDULER_ENABLED:true}
+    connector-sync-interval: ${APP_CONNECTOR_SYNC_INTERVAL:15m}
+    connector-sync-initial-delay: ${APP_CONNECTOR_SYNC_INITIAL_DELAY:1m}
   cors:
     allowed-origins: ${APP_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000}

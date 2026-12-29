@@ -6,11 +6,14 @@ import com.rbacauditor.auth.dto.AuthDtos.MeResponse;
 import com.rbacauditor.auth.dto.AuthDtos.RegisterRequest;
 import com.rbacauditor.auth.dto.AuthDtos.UserDto;
 import com.rbacauditor.auth.dto.AuthDtos.WorkspaceDto;
+import com.rbacauditor.audit.AuditActions;
+import com.rbacauditor.audit.AuditLogService;
 import com.rbacauditor.common.ApiException;
 import com.rbacauditor.config.AppProperties;
 import com.rbacauditor.config.JwtService;
 import com.rbacauditor.demo.DemoDataFactory;
 import com.rbacauditor.demo.DemoService;
+import com.rbacauditor.snapshot.SnapshotDtos.SnapshotDto;
 import com.rbacauditor.workspace.MemberRole;
 import com.rbacauditor.workspace.Workspace;
 import com.rbacauditor.workspace.WorkspaceMember;
@@ -23,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -38,6 +42,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
     private final DemoService demoService;
+    private final AuditLogService auditLogService;
     private final AppProperties properties;
 
     public AuthService(AppUserRepository userRepository,
@@ -47,6 +52,7 @@ public class AuthService {
                        JwtService jwtService,
                        RefreshTokenService refreshTokenService,
                        DemoService demoService,
+                       AuditLogService auditLogService,
                        AppProperties properties) {
         this.userRepository = userRepository;
         this.workspaceRepository = workspaceRepository;
@@ -55,6 +61,7 @@ public class AuthService {
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
         this.demoService = demoService;
+        this.auditLogService = auditLogService;
         this.properties = properties;
     }
 
@@ -72,6 +79,16 @@ public class AuthService {
                 now));
         Workspace workspace = workspaceRepository.save(new Workspace(request.workspaceName().trim(), now));
         WorkspaceMember member = memberRepository.save(new WorkspaceMember(workspace.getId(), user.getId(), MemberRole.OWNER, now));
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("name", workspace.getName());
+        auditLogService.record(
+                workspace.getId(),
+                user.getId(),
+                AuditActions.WORKSPACE_CREATED,
+                "workspace",
+                workspace.getId(),
+                "Created workspace '" + workspace.getName() + "'.",
+                metadata);
 
         List<WorkspaceDto> workspaces = List.of(WorkspaceDto.from(workspace, member.getRole()));
         return issueSession(user, workspaces, workspace.getId());
@@ -126,8 +143,33 @@ public class AuthService {
                 now));
         Workspace workspace = workspaceRepository.save(new Workspace(DemoDataFactory.WORKSPACE_NAME, now));
         WorkspaceMember member = memberRepository.save(new WorkspaceMember(workspace.getId(), user.getId(), MemberRole.OWNER, now));
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("name", workspace.getName());
+        metadata.put("demo", true);
+        auditLogService.record(
+                workspace.getId(),
+                user.getId(),
+                AuditActions.WORKSPACE_CREATED,
+                "workspace",
+                workspace.getId(),
+                "Created demo workspace '" + workspace.getName() + "'.",
+                metadata);
 
-        demoService.seedSnapshots(workspace.getId());
+        List<SnapshotDto> seeded = demoService.seedSnapshots(workspace.getId());
+        if (!seeded.isEmpty()) {
+            Map<String, Object> seedMetadata = new LinkedHashMap<>();
+            seedMetadata.put("demo", true);
+            seedMetadata.put("snapshotIds", seeded.stream().map(item -> item.id().toString()).toList());
+            seedMetadata.put("labels", seeded.stream().map(SnapshotDto::label).toList());
+            auditLogService.record(
+                    workspace.getId(),
+                    user.getId(),
+                    AuditActions.SNAPSHOT_DEMO_LOADED,
+                    "snapshot",
+                    seeded.get(0).id(),
+                    "Loaded " + seeded.size() + " demo snapshot" + (seeded.size() == 1 ? "" : "s") + ".",
+                    seedMetadata);
+        }
 
         List<WorkspaceDto> workspaces = List.of(WorkspaceDto.from(workspace, member.getRole()));
         return issueSession(user, workspaces, workspace.getId());

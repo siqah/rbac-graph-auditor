@@ -1,5 +1,7 @@
 package com.rbacauditor.demo;
 
+import com.rbacauditor.audit.AuditActions;
+import com.rbacauditor.audit.AuditLogService;
 import com.rbacauditor.common.ApiException;
 import com.rbacauditor.config.AppProperties;
 import com.rbacauditor.demo.DemoDataFactory.DemoDataset;
@@ -14,7 +16,9 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -25,15 +29,18 @@ public class DemoService {
     private final DemoDataFactory demoDataFactory;
     private final SnapshotService snapshotService;
     private final WorkspaceAccessService workspaceAccessService;
+    private final AuditLogService auditLogService;
     private final AppProperties properties;
 
     public DemoService(DemoDataFactory demoDataFactory,
                        SnapshotService snapshotService,
                        WorkspaceAccessService workspaceAccessService,
+                       AuditLogService auditLogService,
                        AppProperties properties) {
         this.demoDataFactory = demoDataFactory;
         this.snapshotService = snapshotService;
         this.workspaceAccessService = workspaceAccessService;
+        this.auditLogService = auditLogService;
         this.properties = properties;
     }
 
@@ -47,7 +54,19 @@ public class DemoService {
             throw ApiException.forbidden("Demo mode is disabled.");
         }
         workspaceAccessService.requireWorkspace(workspaceId, userId);
-        return seedSnapshots(workspaceId);
+        List<SnapshotDto> seeded = seedSnapshots(workspaceId);
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("snapshotIds", seeded.stream().map(item -> item.id().toString()).toList());
+        metadata.put("labels", seeded.stream().map(SnapshotDto::label).toList());
+        auditLogService.record(
+                workspaceId,
+                userId,
+                AuditActions.SNAPSHOT_DEMO_LOADED,
+                "snapshot",
+                seeded.isEmpty() ? null : seeded.get(0).id(),
+                "Loaded " + seeded.size() + " demo snapshot" + (seeded.size() == 1 ? "" : "s") + ".",
+                metadata);
+        return seeded;
     }
 
     /**

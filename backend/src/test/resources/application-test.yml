@@ -27,5 +27,7 @@ app:
     key: dGVzdC1jb25uZWN0b3ItZW5jcnlwdGlvbi1rZXktMzI=
   rate-limit:
     enabled: false
+  scheduler:
+    enabled: false
   cors:
     allowed-origins: http://localhost:5173

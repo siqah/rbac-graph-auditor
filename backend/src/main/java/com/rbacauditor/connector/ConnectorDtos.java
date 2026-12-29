@@ -1,5 +1,6 @@
 package com.rbacauditor.connector;
 
+import com.rbacauditor.drift.DriftDtos.DriftSummary;
 import com.rbacauditor.graph.AnalysisSummary;
 import com.rbacauditor.snapshot.SnapshotDtos.SnapshotDto;
 import jakarta.validation.constraints.NotBlank;
@@ -52,7 +53,8 @@ public final class ConnectorDtos {
             ConnectorDto connector,
             SnapshotDto snapshot,
             List<String> warnings,
-            AnalysisSummary summary
+            AnalysisSummary summary,
+            DriftSummary drift
     ) {
     }
 }

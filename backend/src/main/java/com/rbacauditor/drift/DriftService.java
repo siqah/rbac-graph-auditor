@@ -51,6 +51,16 @@ public class DriftService {
     @Transactional(readOnly = true)
     public DriftReport compare(UUID workspaceId, UUID baseId, UUID compareId, UUID userId) {
         workspaceAccessService.requireWorkspace(workspaceId, userId);
+        return compareSnapshots(workspaceId, baseId, compareId);
+    }
+
+    /**
+     * Computes drift for two snapshots in the same workspace without a membership check.
+     * Callers are trusted internal flows (for example connector syncs) that have already
+     * resolved the workspace/connector ownership.
+     */
+    @Transactional(readOnly = true)
+    public DriftReport compareSnapshots(UUID workspaceId, UUID baseId, UUID compareId) {
         Snapshot base = requireSnapshotInWorkspace(baseId, workspaceId, "Base snapshot");
         Snapshot compare = requireSnapshotInWorkspace(compareId, workspaceId, "Compare snapshot");
 

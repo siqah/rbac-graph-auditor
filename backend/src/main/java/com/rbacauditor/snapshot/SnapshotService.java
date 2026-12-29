@@ -1,5 +1,7 @@
 package com.rbacauditor.snapshot;
 
+import com.rbacauditor.audit.AuditActions;
+import com.rbacauditor.audit.AuditLogService;
 import com.rbacauditor.common.ApiException;
 import com.rbacauditor.finding.Finding;
 import com.rbacauditor.finding.FindingRepository;
@@ -27,6 +29,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -43,6 +46,7 @@ public class SnapshotService {
     private final GraphAnalyzer graphAnalyzer;
     private final PolicyIngestService policyIngestService;
     private final WorkspaceAccessService workspaceAccessService;
+    private final AuditLogService auditLogService;
 
     public SnapshotService(SnapshotRepository snapshotRepository,
                            GraphNodeRepository graphNodeRepository,
@@ -50,7 +54,8 @@ public class SnapshotService {
                            FindingRepository findingRepository,
                            GraphAnalyzer graphAnalyzer,
                            PolicyIngestService policyIngestService,
-                           WorkspaceAccessService workspaceAccessService) {
+                           WorkspaceAccessService workspaceAccessService,
+                           AuditLogService auditLogService) {
         this.snapshotRepository = snapshotRepository;
         this.graphNodeRepository = graphNodeRepository;
         this.graphEdgeRepository = graphEdgeRepository;
@@ -58,6 +63,7 @@ public class SnapshotService {
         this.graphAnalyzer = graphAnalyzer;
         this.policyIngestService = policyIngestService;
         this.workspaceAccessService = workspaceAccessService;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional
@@ -76,7 +82,28 @@ public class SnapshotService {
                 file.getOriginalFilename(), file.getContentType(), formatHint);
         ParsedPolicy parsed = policyIngestService.parse(bytes, file.getOriginalFilename(), file.getContentType(), formatHint);
         String source = "upload_" + format.name().toLowerCase();
-        return persistParsed(workspaceId, cleanLabel(label), source, parsed, Instant.now());
+        String cleanedLabel = cleanLabel(label);
+        IngestResponse response = persistParsed(workspaceId, cleanedLabel, source, parsed, Instant.now());
+
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put("label", cleanedLabel);
+        metadata.put("source", source);
+        metadata.put("format", format.name());
+        metadata.put("fileName", file.getOriginalFilename());
+        metadata.put("totalNodes", response.snapshot().totalNodes());
+        metadata.put("totalEdges", response.snapshot().totalEdges());
+        metadata.put("totalFindings", response.summary().totalFindings());
+        metadata.put("criticalFindings", response.summary().criticalFindings());
+        metadata.put("warningCount", response.warnings().size());
+        auditLogService.record(
+                workspaceId,
+                userId,
+                AuditActions.SNAPSHOT_INGESTED,
+                "snapshot",
+                response.snapshot().id(),
+                "Ingested snapshot '" + cleanedLabel + "' (" + response.summary().totalFindings() + " findings).",
+                metadata);
+        return response;
     }
 
     /**

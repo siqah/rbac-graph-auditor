@@ -123,6 +123,7 @@ class SecretsValidationTest {
                         new AppProperties.RateLimit.Limit(1, null),
                         new AppProperties.RateLimit.Limit(1, null),
                         new AppProperties.RateLimit.Limit(1, null)),
-                new AppProperties.Encryption(ENCRYPTION_KEY));
+                new AppProperties.Encryption(ENCRYPTION_KEY),
+                null);
     }
 }
