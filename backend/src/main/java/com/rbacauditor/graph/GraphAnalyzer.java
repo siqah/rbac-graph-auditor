@@ -60,12 +60,14 @@ public class GraphAnalyzer {
 
         // DFS reachability per identity: blast radius ranking.
         List<UserReach> reaches = new ArrayList<>();
+
         for (String userId : nodeIds) {
             GraphNodeData user = nodeIndex.get(userId);
             if (user.nodeType() == NodeType.USER) {
                 reaches.add(computeReachability(user, nodeIndex, adjacency));
             }
         }
+        
         List<UserReach> ranked = reaches.stream()
                 .sorted(Comparator.comparingInt(UserReach::reachableResources).reversed()
                         .thenComparing(Comparator.comparingInt(UserReach::criticalResources).reversed())
