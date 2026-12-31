@@ -13,6 +13,7 @@ class PolicyIngestParsersTest {
 
     private final JsonPolicyParser jsonParser = new JsonPolicyParser(new ObjectMapper());
     private final CsvPolicyParser csvParser = new CsvPolicyParser();
+    private final PdfPolicyParser pdfParser = new PdfPolicyParser(jsonParser, csvParser);
 
     @Test
     void parsesJsonWithAliasesDefaultsAndAutoCreatedNodes() {
@@ -164,11 +165,14 @@ class PolicyIngestParsersTest {
 
     @Test
     void ingestServiceDetectsFormatFromHintFilenameOrContentType() {
-        PolicyIngestService service = new PolicyIngestService(jsonParser, csvParser);
+        PolicyIngestService service = new PolicyIngestService(jsonParser, csvParser, pdfParser);
         assertThat(service.detectFormat("export.csv", "application/json", null)).isEqualTo(PolicyIngestService.Format.CSV);
         assertThat(service.detectFormat("export.JSON", null, null)).isEqualTo(PolicyIngestService.Format.JSON);
+        assertThat(service.detectFormat("export.pdf", null, null)).isEqualTo(PolicyIngestService.Format.PDF);
         assertThat(service.detectFormat(null, "application/json", null)).isEqualTo(PolicyIngestService.Format.JSON);
+        assertThat(service.detectFormat(null, "application/pdf", null)).isEqualTo(PolicyIngestService.Format.PDF);
         assertThat(service.detectFormat("x.txt", "text/plain", "csv")).isEqualTo(PolicyIngestService.Format.CSV);
+        assertThat(service.detectFormat("x.txt", "text/plain", "pdf")).isEqualTo(PolicyIngestService.Format.PDF);
         assertThatThrownBy(() -> service.detectFormat("export.txt", "text/plain", null))
                 .isInstanceOf(IngestException.class)
                 .hasMessageContaining("Unsupported file type");

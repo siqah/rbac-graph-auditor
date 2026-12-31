@@ -84,10 +84,11 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-function fileKind(file: File): 'json' | 'csv' | null {
+function fileKind(file: File): 'json' | 'csv' | 'pdf' | null {
   const lower = file.name.toLowerCase();
   if (lower.endsWith('.json')) return 'json';
   if (lower.endsWith('.csv')) return 'csv';
+  if (lower.endsWith('.pdf')) return 'pdf';
   return null;
 }
 
@@ -170,7 +171,7 @@ export function SnapshotsPage() {
   const [file, setFile] = useState<File | null>(null);
   const [label, setLabel] = useState('');
   const [labelTouched, setLabelTouched] = useState(false);
-  const [format, setFormat] = useState<'auto' | 'json' | 'csv'>('auto');
+  const [format, setFormat] = useState<'auto' | 'json' | 'csv' | 'pdf'>('auto');
   const [dragActive, setDragActive] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [lastIngest, setLastIngest] = useState<IngestResponse | null>(null);
@@ -185,7 +186,7 @@ export function SnapshotsPage() {
   }, []);
 
   const ingestMutation = useMutation({
-    mutationFn: (input: { file: File; label: string; format?: 'json' | 'csv' }) =>
+    mutationFn: (input: { file: File; label: string; format?: 'json' | 'csv' | 'pdf' }) =>
       api.ingest(workspace.id, input),
     onSuccess: async (response) => {
       setLastIngest(response);
@@ -217,7 +218,7 @@ export function SnapshotsPage() {
     if (!candidate) return;
     const kind = fileKind(candidate);
     if (!kind) {
-      setFormError('Unsupported file type. Upload a .json or .csv policy export.');
+      setFormError('Unsupported file type. Upload a .json, .csv or .pdf policy export.');
       return;
     }
     if (candidate.size === 0) {
@@ -249,7 +250,7 @@ export function SnapshotsPage() {
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!file) {
-      setFormError('Choose a JSON or CSV policy export first.');
+      setFormError('Choose a JSON, CSV or PDF policy export first.');
       return;
     }
     const trimmed = label.trim();
@@ -302,8 +303,8 @@ export function SnapshotsPage() {
       description={
         canWriteWorkspace
           ? demoEnabled
-            ? 'Upload JSON or CSV IAM exports, seed the enterprise demo, and choose which snapshot powers the overview, graph explorer and findings.'
-            : 'Upload JSON or CSV IAM exports and choose which snapshot powers the overview, graph explorer and findings.'
+            ? 'Upload JSON, CSV or PDF IAM exports, seed the enterprise demo, and choose which snapshot powers the overview, graph explorer and findings.'
+            : 'Upload JSON, CSV or PDF IAM exports and choose which snapshot powers the overview, graph explorer and findings.'
           : 'Review the snapshots captured for this workspace, choose which one powers the overview, graph explorer and findings, and open its printable evidence pack.'
       }
       actions={
@@ -459,8 +460,8 @@ export function SnapshotsPage() {
       {canWriteWorkspace && snapshots.length === 0 ? (
         <Notice tone="info" title="No snapshots in this workspace yet">
           {demoEnabled
-            ? 'Start with the enterprise demo on the right to explore every feature instantly, or upload your own JSON or CSV export on the left.'
-            : 'Upload a JSON or CSV export to create and analyze your first snapshot.'}
+            ? 'Start with the enterprise demo on the right to explore every feature instantly, or upload your own JSON, CSV or PDF export on the left.'
+            : 'Upload a JSON, CSV or PDF export to create and analyze your first snapshot.'}
         </Notice>
       ) : null}
 
@@ -478,8 +479,8 @@ export function SnapshotsPage() {
               Upload a policy snapshot
             </h2>
             <p className="mt-1 text-[12.5px] leading-relaxed text-ink-500">
-              JSON graph export or edge-centric CSV. Every node and edge is validated, stored as a new snapshot and
-              analyzed immediately.
+              JSON graph export, edge-centric CSV or a text-based PDF containing either. Every node and edge is
+              validated, stored as a new snapshot and analyzed immediately.
             </p>
           </div>
 
@@ -487,7 +488,7 @@ export function SnapshotsPage() {
             <input
               ref={fileInputRef}
               type="file"
-              accept=".json,.csv,application/json,text/csv"
+              accept=".json,.csv,.pdf,application/json,text/csv,application/pdf"
               className="sr-only"
               onChange={(event) => acceptFile(event.target.files?.[0])}
               tabIndex={-1}
@@ -552,8 +553,9 @@ export function SnapshotsPage() {
                     Drop or browse
                   </span>
                   <div className="mt-2 text-[13.5px] font-medium text-ink-950">
-                    Drop a <span className="font-mono text-[12px] text-ink-900">.json</span> or{' '}
-                    <span className="font-mono text-[12px] text-ink-900">.csv</span> export here
+                    Drop a <span className="font-mono text-[12px] text-ink-900">.json</span>,{' '}
+                    <span className="font-mono text-[12px] text-ink-900">.csv</span> or{' '}
+                    <span className="font-mono text-[12px] text-ink-900">.pdf</span> export here
                   </div>
                   <div className="mt-1 text-[12px] text-ink-400">or click to browse · up to 5 MB</div>
                 </>
@@ -595,12 +597,13 @@ export function SnapshotsPage() {
                 <select
                   id="snapshot-format"
                   value={format}
-                  onChange={(event) => setFormat(event.target.value as 'auto' | 'json' | 'csv')}
+                  onChange={(event) => setFormat(event.target.value as 'auto' | 'json' | 'csv' | 'pdf')}
                   className={cn(inputClass, 'h-11 cursor-pointer appearance-none py-0 pr-8')}
                 >
                   <option value="auto">Auto-detect</option>
                   <option value="json">JSON</option>
                   <option value="csv">CSV</option>
+                  <option value="pdf">PDF</option>
                 </select>
               </div>
             </div>
@@ -693,8 +696,8 @@ export function SnapshotsPage() {
             description={
               canWriteWorkspace
                 ? demoEnabled
-                  ? 'Load the enterprise demo or upload a JSON/CSV export above — it will show up here within a second.'
-                  : 'Upload a JSON/CSV export above — it will show up here within a second.'
+                  ? 'Load the enterprise demo or upload a JSON/CSV/PDF export above — it will show up here within a second.'
+                  : 'Upload a JSON/CSV/PDF export above — it will show up here within a second.'
                 : 'No snapshots have been added to this workspace yet. An owner or editor can upload an export, load the demo dataset or sync a connector.'
             }
             className="mt-5 border-0 bg-transparent py-8"
@@ -819,7 +822,8 @@ export function SnapshotsPage() {
           </h2>
           <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-ink-500">
             JSON declares nodes and edges explicitly. CSV is edge-centric: every row is one edge, with optional columns
-            to declare each endpoint’s type, sensitivity and label.
+            to declare each endpoint’s type, sensitivity and label. Text-based PDFs can contain either export format;
+            scanned or password-protected PDFs are not supported.
           </p>
         </div>
 

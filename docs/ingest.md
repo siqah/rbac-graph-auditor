@@ -2,7 +2,7 @@
 
 [Back to README](../README.md)
 
-Upload through the Snapshots page or the ingest endpoint (`POST /api/workspaces/{workspaceId}/snapshots`). Format is detected from the explicit `format` hint, then the file extension, then the content type. Files must be UTF-8 and at most 5 MB.
+Upload through the Snapshots page or the ingest endpoint (`POST /api/workspaces/{workspaceId}/snapshots`). Format is detected from the explicit `format` hint (`json`, `csv`, or `pdf`), then the file extension, then the content type. Files must be at most 5 MB; JSON and CSV files must be UTF-8.
 
 ## JSON
 
@@ -36,6 +36,12 @@ role:admin,resource:billing-db,CAN_ADMIN,Administrator,CRITICAL,Billing DB,CRITI
 
 Quoted fields are supported and a UTF-8 BOM is tolerated. Conflicting node types across rows are rejected.
 
+## PDF
+
+Text-based PDFs containing either a JSON graph export or edge-centric CSV text are supported. The text layer is extracted with Apache PDFBox and then parsed by the JSON or CSV rules above. For JSON, page headers/footers outside the outermost `{ ... }` object are ignored, line breaks and spaces between JSON tokens are removed, and wrapped whitespace inside string values is collapsed to single spaces (for example `"Diego\nAlvarez"` becomes `"Diego Alvarez"`). CSV content in a PDF must contain the same header row and comma-separated rows as a CSV upload.
+
+Scanned or image-only PDFs have no text layer and are rejected, as are password-protected, malformed, or non-PDF files. PDFs may contain at most 10 million extracted characters.
+
 ## Enumerations and limits
 
 - **Node types:** `USER`, `GROUP`, `ROLE`, `POLICY`, `RESOURCE`
@@ -48,5 +54,5 @@ Quoted fields are supported and a UTF-8 BOM is tolerated. Conflicting node types
 - Endpoints referenced by an edge but not declared in the upload are created from their id prefix with `LOW` sensitivity and reported as warnings.
 - Duplicate edges are skipped with a warning instead of being merged silently.
 - An undeclared endpoint whose type cannot be inferred is an error and rejects the upload.
-- Invalid JSON, CSV conflicts, missing required columns, and malformed rows fail with `400` and an explanatory message; the UI shows the error inline and never creates a snapshot.
+- Invalid JSON, CSV conflicts, missing required columns, malformed rows, and unreadable, scanned, or encrypted PDFs fail with `400` and an explanatory message; the UI shows the error inline and never creates a snapshot.
 - A request exceeding the multipart ceiling fails with `413`.

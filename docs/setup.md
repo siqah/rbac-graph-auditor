@@ -38,7 +38,7 @@
 
    The UI runs on `http://localhost:5173`. Vite proxies `/api` to `http://localhost:8080` (override with `VITE_API_PROXY_TARGET`) and `/actuator` to the management port `http://localhost:8081` (override with `VITE_MANAGEMENT_PROXY_TARGET`). If port 5173 is busy, pass `--port <n>`; the proxy strips `Origin`, so any local port works.
 
-4. Open `http://localhost:5173` and click **Launch live demo — 60 nodes**, or register a workspace (the creator starts as `OWNER`) and upload a JSON/CSV export. Session cookies are `HttpOnly; SameSite=Strict` and are stored by the browser, not in `localStorage`. The sidebar's **Governance** section opens the Evidence pack, Audit log, and Team pages; owners can add existing registered users with `EDITOR` or `VIEWER` roles there.
+4. Open `http://localhost:5173` and click **Launch live demo — 60 nodes**, or register a workspace (the creator starts as `OWNER`) and upload a JSON, CSV, or text-based PDF export. Session cookies are `HttpOnly; SameSite=Strict` and are stored by the browser, not in `localStorage`. The sidebar's **Governance** section opens the Evidence pack, Audit log, and Team pages; owners can add existing registered users with `EDITOR` or `VIEWER` roles there.
 
 ## Docker Compose
 
@@ -134,18 +134,19 @@ Local defaults are documented in [`.env.example`](../.env.example); the `prod` p
 cd backend && ../mvnw test    # or: mvn test / make test
 ```
 
-The suite contains 50 tests across 19 classes, all passing on H2 in-memory in PostgreSQL compatibility mode (`application-test.yml`: Hibernate `create-drop`, Flyway disabled, scheduler disabled except where a test overrides it with long delays and invokes the job directly, management port `0`):
+The suite contains 54 tests across 20 classes, all passing on H2 in-memory in PostgreSQL compatibility mode (`application-test.yml`: Hibernate `create-drop`, Flyway disabled, scheduler disabled except where a test overrides it with long delays and invokes the job directly, management port `0`):
 
 | Test class | Tests | Coverage |
 |---|---|---|
 | `GraphAnalyzerTest` | 5 | BFS shortest escalation proofs; Tarjan SCC and self-loops; DFS blast-radius ranking and shadow admins; minimum critical-resource threshold; determinism under shuffled input |
-| `PolicyIngestParsersTest` | 5 | JSON aliases and defaults; malformed input and invalid references; edge-centric CSV with quoted labels; conflicts, missing columns, and bad rows; format detection precedence |
+| `PolicyIngestParsersTest` | 5 | JSON aliases and defaults; malformed input and invalid references; edge-centric CSV with quoted labels; conflicts, missing columns, and bad rows; format detection precedence including PDF |
+| `PdfPolicyParserTest` | 4 | Wrapped JSON in PDF text with header/footer noise; CSV text in PDF; whitespace collapse and escape preservation; blank, invalid, and encrypted PDF rejection |
 | `DemoDataFactoryTest` | 2 | 60-node dataset and drift story; demo analysis counts (130 findings, 74 critical, 121 escalation paths, 9 shadow admins, 5 critical resources) |
 | `GraphDiffCalculatorTest` | 2 | Node and edge set difference by stable keys; identical graphs produce an empty diff |
 | `EncryptionServiceTest` | 3 | AES-256-GCM round-trip with random IVs; tamper and wrong-key rejection; base64/hex key parsing and malformed key rejection |
 | `AwsIamConnectorTest` | 6 | IAM users/groups/roles/policies/trust mapping; unreadable-policy name fallback; pagination and trust warnings; 502/400 error mapping; config validation and secret-free summaries; SDK client construction |
 | `GitHubOrgConnectorTest` | 4 | Organization members/owners/teams/repos mapping; pagination until short page; 401/403/404 mapping to 502; empty-org and config validation without token leakage |
-| `ApiIntegrationTest` | 2 | Demo analysis, drift, simulation, and cross-tenant isolation; registration, login, JSON/CSV upload, and demo seeding using session cookies |
+| `ApiIntegrationTest` | 2 | Demo analysis, drift, simulation, and cross-tenant isolation; registration, login, JSON/CSV/PDF upload, and demo seeding using session cookies |
 | `AuthCookieIntegrationTest` | 2 | Cookie flags/paths/TTLs, token-free auth bodies, refresh rotation and replay rejection, logout revocation and cookie clearing |
 | `ConnectorIntegrationTest` | 1 | Full connector lifecycle: validation, encrypted storage, duplicate 409, tenant-scoped listings/sync/delete 404s, mocked IAM sync through snapshot/analysis endpoints, 502 failure isolation, delete keeping snapshots |
 | `ConnectorSchedulerIntegrationTest` | 2 | Scheduled sweep creates snapshots, compares drift against the previous connector snapshot, logs and audits new CRITICAL findings as `system`, isolates a failing connector (`connector.sync_failed`), manual syncs share drift/audit with the user actor; structured JSON logs carry each scheduled connector's `workspaceId` (and no `requestId`), manual sync logs carry both; audit endpoint enforces membership, validates `limit`, returns newest-first entries |
@@ -193,4 +194,4 @@ The workflow imports no repository secrets; tests use H2 and mocked provider cli
 
 ### Browser verification
 
-Run the UI against the local stack to verify registration/login (cookies set by the API, no `rbac.auth.v1` local storage entry), demo launch, overview metrics, graph highlighting and what-if flows, findings filters, snapshot drift, JSON/CSV uploads, connector registration/validation/delete flows (and sync when provider credentials are available), and responsive layouts. For Phase 3 governance, also verify the Team page (owner adds an existing registered account, changes roles, removes a member, last-owner guard), viewer read-only UI state (hidden upload/demo/connector/member controls plus read-only notices), the Audit log page (events from ingests, syncs, member changes, and CSV exports; limit selector; JSON metadata), the Evidence pack page (active snapshot metadata, findings with proof paths, blast radius, Print view, CSV download with audit link, and print preview without chrome), Connectors drift summaries after a second sync, and snapshot-row Evidence links. When demo mode is disabled, landing/login/register/empty-state demo actions are hidden and the API returns `403` for direct demo requests.
+Run the UI against the local stack to verify registration/login (cookies set by the API, no `rbac.auth.v1` local storage entry), demo launch, overview metrics, graph highlighting and what-if flows, findings filters, snapshot drift, JSON/CSV/PDF uploads, connector registration/validation/delete flows (and sync when provider credentials are available), and responsive layouts. For Phase 3 governance, also verify the Team page (owner adds an existing registered account, changes roles, removes a member, last-owner guard), viewer read-only UI state (hidden upload/demo/connector/member controls plus read-only notices), the Audit log page (events from ingests, syncs, member changes, and CSV exports; limit selector; JSON metadata), the Evidence pack page (active snapshot metadata, findings with proof paths, blast radius, Print view, CSV download with audit link, and print preview without chrome), Connectors drift summaries after a second sync, and snapshot-row Evidence links. When demo mode is disabled, landing/login/register/empty-state demo actions are hidden and the API returns `403` for direct demo requests.

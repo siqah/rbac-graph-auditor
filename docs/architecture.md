@@ -144,7 +144,7 @@ rbac-graph-auditor/
 │   ├── README.md                 # Backend layout, request flow, and test guide
 │   ├── src/main/java/com/rbacauditor/
 │   │   ├── graph/                # GraphAnalyzer (BFS, Tarjan SCC, DFS) and canonical graph model
-│   │   ├── ingest/               # JSON/CSV parsers, validation, graph assembly
+│   │   ├── ingest/               # JSON/CSV/PDF parsers, validation, graph assembly
 │   │   ├── common/, config/      # API errors, security/JWT, rate limits, request tracing, encryption, properties
 │   │   ├── auth/                 # api, domain, repository, service — sessions, cookies, refresh tokens
 │   │   ├── workspace/            # api, domain, repository, service — workspaces, members, shared access checks

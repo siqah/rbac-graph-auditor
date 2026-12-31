@@ -56,7 +56,7 @@ Every workspace-scoped endpoint resolves membership through the workspace access
 | `GET` | `/api/auth/config` | Public | Returns `{ demoEnabled }` so the UI can hide demo actions when the feature is disabled. |
 | `GET` | `/api/auth/me` | Session | Returns `{ user, workspaces }` for the current session, including the caller's role in each workspace. |
 | `GET` | `/api/workspaces/{workspaceId}/snapshots` | Member | Paginated (`?page=&size=`) list of snapshots in the workspace, newest first, in the page envelope. |
-| `POST` | `/api/workspaces/{workspaceId}/snapshots` | Editor+ | `multipart/form-data`: `file` (max 5 MB), `label` (max 80 chars), optional `format` (`json` or `csv`). Returns `201` with `{ snapshot, warnings[], summary }`. `VIEWER` requests return `403`. |
+| `POST` | `/api/workspaces/{workspaceId}/snapshots` | Editor+ | `multipart/form-data`: `file` (max 5 MB), `label` (max 80 chars), optional `format` (`json`, `csv`, or `pdf`). PDF uploads must be text-based and contain a JSON graph or edge-centric CSV export; scanned and password-protected PDFs return `400`. Returns `201` with `{ snapshot, warnings[], summary }`; `snapshot.source` is `upload_json`, `upload_csv`, or `upload_pdf`. `VIEWER` requests return `403`. |
 | `POST` | `/api/workspaces/{workspaceId}/snapshots/demo` | Editor+ | Seeds a baseline and post-change demo snapshot pair into the workspace. Returns `201` with `{ snapshots[] }` (newest first); returns `403` when demo mode is disabled or the caller lacks write access. |
 | `GET` | `/api/snapshots/{snapshotId}` | Member | Snapshot metadata. |
 | `GET` | `/api/snapshots/{snapshotId}/graph` | Member | Returns `{ snapshot, nodes[], edges[] }` including persisted edge ids. |

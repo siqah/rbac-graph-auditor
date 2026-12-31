@@ -188,6 +188,7 @@ const SOURCE_META: Record<string, { label: string; short: string }> = {
   demo: { label: 'Demo dataset', short: 'DEMO' },
   upload_json: { label: 'JSON upload', short: 'JSON' },
   upload_csv: { label: 'CSV upload', short: 'CSV' },
+  upload_pdf: { label: 'PDF upload', short: 'PDF' },
   connector_aws_iam: { label: 'AWS IAM connector', short: 'AWS' },
   connector_github_org: { label: 'GitHub connector', short: 'GH' },
 };
@@ -196,6 +197,7 @@ export function sourceLabel(source: string): string {
   if (source === 'demo') return 'Demo dataset';
   if (source === 'upload_json') return 'JSON upload';
   if (source === 'upload_csv') return 'CSV upload';
+  if (source === 'upload_pdf') return 'PDF upload';
   if (source === 'connector_aws_iam') return 'AWS IAM connector';
   if (source === 'connector_github_org') return 'GitHub connector';
   return source;

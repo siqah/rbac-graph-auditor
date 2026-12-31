@@ -12,15 +12,19 @@ public class PolicyIngestService {
 
     public enum Format {
         JSON,
-        CSV
+        CSV,
+        PDF
     }
 
     private final JsonPolicyParser jsonPolicyParser;
     private final CsvPolicyParser csvPolicyParser;
+    private final PdfPolicyParser pdfPolicyParser;
 
-    public PolicyIngestService(JsonPolicyParser jsonPolicyParser, CsvPolicyParser csvPolicyParser) {
+    public PolicyIngestService(JsonPolicyParser jsonPolicyParser, CsvPolicyParser csvPolicyParser,
+                               PdfPolicyParser pdfPolicyParser) {
         this.jsonPolicyParser = jsonPolicyParser;
         this.csvPolicyParser = csvPolicyParser;
+        this.pdfPolicyParser = pdfPolicyParser;
     }
 
     public ParsedPolicy parse(byte[] content, String filename, String contentType, String formatHint) {
@@ -31,6 +35,9 @@ public class PolicyIngestService {
             throw new IngestException("File is too large. Maximum upload size is 5 MB.");
         }
         Format format = detectFormat(filename, contentType, formatHint);
+        if (format == Format.PDF) {
+            return pdfPolicyParser.parse(content);
+        }
         String text = new String(content, StandardCharsets.UTF_8);
         return format == Format.JSON ? jsonPolicyParser.parse(text) : csvPolicyParser.parse(text);
     }
@@ -40,7 +47,8 @@ public class PolicyIngestService {
             return switch (formatHint.trim().toLowerCase(Locale.ROOT)) {
                 case "json" -> Format.JSON;
                 case "csv" -> Format.CSV;
-                default -> throw new IngestException("Unsupported format '" + formatHint + "'. Use json or csv.");
+                case "pdf" -> Format.PDF;
+                default -> throw new IngestException("Unsupported format '" + formatHint + "'. Use json, csv or pdf.");
             };
         }
         if (filename != null) {
@@ -51,6 +59,9 @@ public class PolicyIngestService {
             if (lower.endsWith(".csv")) {
                 return Format.CSV;
             }
+            if (lower.endsWith(".pdf")) {
+                return Format.PDF;
+            }
         }
         if (contentType != null) {
             String lower = contentType.toLowerCase(Locale.ROOT);
@@ -60,7 +71,10 @@ public class PolicyIngestService {
             if (lower.contains("csv")) {
                 return Format.CSV;
             }
+            if (lower.contains("pdf")) {
+                return Format.PDF;
+            }
         }
-        throw new IngestException("Unsupported file type. Upload a .json or .csv policy export.");
+        throw new IngestException("Unsupported file type. Upload a .json, .csv or .pdf policy export.");
     }
 }

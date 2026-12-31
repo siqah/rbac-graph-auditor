@@ -37,7 +37,7 @@ backend/src/main/java/com/rbacauditor/
 ├── connector/      # connector CRUD, sync pipeline, scheduler
 │   └── provider/   # SnapshotConnector plugins (AWS IAM, GitHub, test stub)
 ├── graph/          # pure graph analyzer and canonical graph model
-├── ingest/         # JSON/CSV parsers, validation, graph assembly
+├── ingest/         # JSON/CSV/PDF parsers, validation, graph assembly
 ├── config/         # security, JWT, rate limit, request ID, scheduling, encryption
 └── common/         # API errors and shared logging context
 ```

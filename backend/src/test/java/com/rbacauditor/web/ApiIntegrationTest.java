@@ -1,5 +1,6 @@
 package com.rbacauditor.web;
 
+import com.rbacauditor.ingest.PdfTestDocuments;
 import com.rbacauditor.workspace.domain.Workspace;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -277,9 +278,31 @@ class ApiIntegrationTest {
         assertThat(csvIngest.at("/snapshot/source").asText()).isEqualTo("upload_csv");
         assertThat(csvIngest.at("/summary/totalFindings").asInt()).isZero();
 
+        // Upload a text-based PDF containing wrapped JSON.
+        byte[] pdfContent = PdfTestDocuments.fromLines(
+                "Access export",
+                "{",
+                "\"nodes\": [",
+                "{ \"id\": \"user:carol\", \"type\": \"USER\", \"label\": \"Carol\" },",
+                "{ \"id\": \"role:reader\", \"type\": \"ROLE\", \"label\": \"Reader\", \"sensitivity\": \"HIGH\" },",
+                "{ \"id\": \"resource:reports\", \"type\": \"RESOURCE\", \"label\": \"Reports\", \"sensitivity\": \"CRITICAL\" }",
+                "],",
+                "\"edges\": [",
+                "{ \"source\": \"user:carol\", \"target\": \"role:reader\", \"type\": \"ASSUMES\" },",
+                "{ \"source\": \"role:reader\", \"target\": \"resource:reports\", \"type\": \"CAN_READ\" }",
+                "]",
+                "}"
+        );
+        JsonNode pdfIngest = upload(token, workspaceId, "small.pdf", "application/pdf", "small pdf", pdfContent, 201);
+        assertThat(pdfIngest.at("/snapshot/totalNodes").asInt()).isEqualTo(3);
+        assertThat(pdfIngest.at("/snapshot/totalEdges").asInt()).isEqualTo(2);
+        assertThat(pdfIngest.at("/snapshot/source").asText()).isEqualTo("upload_pdf");
+        assertThat(pdfIngest.get("warnings")).isEmpty();
+
         // Invalid uploads fail with 400 and an explanatory message.
         upload(token, workspaceId, "broken.json", "application/json", "broken", "{ definitely not json", 400);
         upload(token, workspaceId, "notes.txt", "text/plain", "notes", "hello", 400);
+        upload(token, workspaceId, "broken.pdf", "application/pdf", "broken pdf", "not a pdf", 400);
         upload(token, workspaceId, "small.json", "application/json", "   ", policyJson, 400);
         mockMvc.perform(multipart(HttpMethod.POST, "/api/workspaces/{workspaceId}/snapshots", workspaceId)
                         .param("label", "no file")
@@ -292,8 +315,8 @@ class ApiIntegrationTest {
         assertThat(seeded.at("/snapshots/0/totalEdges").asInt()).isEqualTo(68);
         assertThat(seeded.at("/snapshots/1/totalEdges").asInt()).isEqualTo(66);
         JsonNode allSnapshots = getJson("/api/workspaces/" + workspaceId + "/snapshots", token, 200);
-        assertThat(allSnapshots.get("items")).hasSize(4);
-        assertThat(allSnapshots.get("totalItems").asLong()).isEqualTo(4);
+        assertThat(allSnapshots.get("items")).hasSize(5);
+        assertThat(allSnapshots.get("totalItems").asLong()).isEqualTo(5);
 
         // Pagination slices the same newest-first ordering and validates page/size.
         JsonNode firstPage = getJson(
@@ -301,8 +324,8 @@ class ApiIntegrationTest {
         assertThat(firstPage.get("items")).hasSize(2);
         assertThat(firstPage.get("page").asInt()).isZero();
         assertThat(firstPage.get("size").asInt()).isEqualTo(2);
-        assertThat(firstPage.get("totalItems").asLong()).isEqualTo(4);
-        assertThat(firstPage.get("totalPages").asInt()).isEqualTo(2);
+        assertThat(firstPage.get("totalItems").asLong()).isEqualTo(5);
+        assertThat(firstPage.get("totalPages").asInt()).isEqualTo(3);
         assertThat(firstPage.get("hasNext").asBoolean()).isTrue();
         assertThat(firstPage.get("hasPrevious").asBoolean()).isFalse();
         assertThat(firstPage.at("/items/0/id").asText()).isEqualTo(allSnapshots.at("/items/0/id").asText());
@@ -310,7 +333,7 @@ class ApiIntegrationTest {
                 "/api/workspaces/" + workspaceId + "/snapshots?page=1&size=2", token, 200);
         assertThat(secondPage.get("items")).hasSize(2);
         assertThat(secondPage.get("page").asInt()).isEqualTo(1);
-        assertThat(secondPage.get("hasNext").asBoolean()).isFalse();
+        assertThat(secondPage.get("hasNext").asBoolean()).isTrue();
         assertThat(secondPage.get("hasPrevious").asBoolean()).isTrue();
         assertThat(secondPage.at("/items/0/id").asText()).isEqualTo(allSnapshots.at("/items/2/id").asText());
         getJson("/api/workspaces/" + workspaceId + "/snapshots?page=-1", token, 400);
@@ -337,7 +360,13 @@ class ApiIntegrationTest {
 
     private JsonNode upload(String token, String workspaceId, String filename, String contentType, String label,
                             String content, int expectedStatus) throws Exception {
-        MockMultipartFile file = new MockMultipartFile("file", filename, contentType, content.getBytes(StandardCharsets.UTF_8));
+        return upload(token, workspaceId, filename, contentType, label,
+                content.getBytes(StandardCharsets.UTF_8), expectedStatus);
+    }
+
+    private JsonNode upload(String token, String workspaceId, String filename, String contentType, String label,
+                            byte[] content, int expectedStatus) throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", filename, contentType, content);
         MockHttpServletRequestBuilder request = multipart(HttpMethod.POST, "/api/workspaces/{workspaceId}/snapshots", workspaceId)
                 .file(file)
                 .param("label", label);

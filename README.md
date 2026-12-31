@@ -19,7 +19,7 @@ IAM and RBAC systems are directed graphs in disguise: identities inherit group m
 
 ## The approach
 
-1. **Ingest and normalize.** JSON and CSV exports, the demo dataset, and AWS IAM or GitHub organization connectors — synced on demand or by a background schedule — are validated and assembled into the canonical directed graph with deterministic ordering. Connector credentials are encrypted at rest with AES-256-GCM and never returned by the API.
+1. **Ingest and normalize.** JSON, CSV, and text-based PDF exports, the demo dataset, and AWS IAM or GitHub organization connectors — synced on demand or by a background schedule — are validated and assembled into the canonical directed graph with deterministic ordering. Connector credentials are encrypted at rest with AES-256-GCM and never returned by the API.
 2. **Analyze.** BFS finds shortest escalation paths, Tarjan's SCC detects circular inheritance, iterative DFS computes blast radius, and a threshold rule identifies shadow admins — all in-process, with no graph library and no LLM in the proof loop.
 3. **Prove.** Every finding carries an ordered node and edge path that can be verified hop by hop.
 4. **Compare and simulate.** Snapshot drift tracks findings by content-derived keys and attributes them to specific added or removed edges. Connector syncs automatically diff against the previous connector snapshot and log new critical findings. What-if simulation re-runs the analyzer on an in-memory graph and reports exact deltas without writing to the database.
@@ -74,7 +74,7 @@ Local development:
 
 2. Start the backend: `cd backend && mvn spring-boot:run` (API on `http://localhost:8080`, internal management port `http://localhost:8081`).
 3. Start the frontend: `cd frontend && npm install && npm run dev` (UI on `http://localhost:5173`).
-4. Open the UI and click **Launch live demo — 60 nodes**, or register a workspace and upload a JSON/CSV export.
+4. Open the UI and click **Launch live demo — 60 nodes**, or register a workspace and upload a JSON, CSV, or text-based PDF export.
 
 Docker Compose: `cp .env.example .env && docker compose up --build` serves the stack on `http://localhost:3000`. For production, activate `SPRING_PROFILES_ACTIVE=prod` with strong `JWT_SECRET`, `DB_PASSWORD`, and `APP_ENCRYPTION_KEY` values and terminate HTTPS at a reverse proxy — see [Setup and configuration](docs/setup.md).
 
@@ -84,7 +84,7 @@ Docker Compose: `cp .env.example .env && docker compose up --build` serves the s
 |---|---|
 | [Architecture and analysis model](docs/architecture.md) | System design, algorithms, finding rules, determinism, demo dataset, project structure |
 | [API reference](docs/api.md) | REST endpoints, payloads, and error contract |
-| [Policy ingest formats](docs/ingest.md) | JSON and CSV schemas, validation, enumerations, and limits |
+| [Policy ingest formats](docs/ingest.md) | JSON, CSV, and PDF schemas, validation, enumerations, and limits |
 | [Security model](docs/security.md) | Authentication, tenant isolation, upload protections, and scope notes |
 | [Incident response plan](docs/incident-response.md) | Severity levels, roles, evidence preservation, scenario playbooks, recovery, and postmortems |
 | [Setup and configuration](docs/setup.md) | Environment variables, Make targets, Docker details, and testing |

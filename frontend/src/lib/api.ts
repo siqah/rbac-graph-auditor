@@ -205,7 +205,7 @@ export interface RegisterInput {
 export interface IngestInput {
   file: File;
   label: string;
-  format?: 'json' | 'csv';
+  format?: 'json' | 'csv' | 'pdf';
 }
 
 export const api = {

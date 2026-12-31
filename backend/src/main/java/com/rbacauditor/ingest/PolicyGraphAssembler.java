@@ -16,7 +16,7 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * Shared validation and normalization for JSON and CSV policy imports.
+ * Shared validation and normalization for JSON, CSV, and PDF policy imports.
  */
 public final class PolicyGraphAssembler {
 
