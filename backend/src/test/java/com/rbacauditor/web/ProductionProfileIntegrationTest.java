@@ -1,7 +1,7 @@
 package com.rbacauditor.web;
 
-import com.rbacauditor.auth.AuthCookieService;
-import com.rbacauditor.auth.AuthService;
+import com.rbacauditor.auth.service.AuthCookieService;
+import com.rbacauditor.auth.service.AuthService;
 import com.rbacauditor.config.JwtService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

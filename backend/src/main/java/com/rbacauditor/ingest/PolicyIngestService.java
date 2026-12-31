@@ -35,10 +35,6 @@ public class PolicyIngestService {
         return format == Format.JSON ? jsonPolicyParser.parse(text) : csvPolicyParser.parse(text);
     }
 
-    public ParsedPolicy parse(String content, Format format) {
-        return format == Format.JSON ? jsonPolicyParser.parse(content) : csvPolicyParser.parse(content);
-    }
-
     public Format detectFormat(String filename, String contentType, String formatHint) {
         if (formatHint != null && !formatHint.isBlank()) {
             return switch (formatHint.trim().toLowerCase(Locale.ROOT)) {

@@ -1,6 +1,6 @@
 package com.rbacauditor.graph;
 
-import com.rbacauditor.finding.FindingKeys;
+import com.rbacauditor.finding.domain.FindingKeys;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayDeque;
@@ -150,7 +150,7 @@ public class GraphAnalyzer {
      * Policy nodes describe capabilities and are never treated as endpoints themselves;
      * the role or resource unlocked by a policy is the proof target.
      */
-    public static boolean isSensitiveTarget(GraphNodeData node) {
+    private static boolean isSensitiveTarget(GraphNodeData node) {
         return (node.nodeType() == NodeType.ROLE || node.nodeType() == NodeType.RESOURCE)
                 && node.sensitivity().isSensitive();
     }

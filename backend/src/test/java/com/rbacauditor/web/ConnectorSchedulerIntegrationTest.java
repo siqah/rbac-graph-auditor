@@ -1,10 +1,11 @@
 package com.rbacauditor.web;
 
+import com.rbacauditor.workspace.domain.Workspace;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.rbacauditor.connector.ConnectorConfig;
-import com.rbacauditor.connector.ConnectorSyncScheduler;
-import com.rbacauditor.connector.IamClientFactory;
+import com.rbacauditor.connector.domain.ConnectorConfig;
+import com.rbacauditor.connector.service.ConnectorSyncScheduler;
+import com.rbacauditor.connector.provider.IamClientFactory;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

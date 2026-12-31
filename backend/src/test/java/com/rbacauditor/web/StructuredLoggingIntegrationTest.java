@@ -1,5 +1,6 @@
 package com.rbacauditor.web;
 
+import com.rbacauditor.workspace.domain.Workspace;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rbacauditor.common.MdcContext;

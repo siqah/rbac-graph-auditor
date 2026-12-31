@@ -1,6 +1,6 @@
 package com.rbacauditor.web;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import com.rbacauditor.workspace.domain.Workspace;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;

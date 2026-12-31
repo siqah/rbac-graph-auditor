@@ -141,17 +141,21 @@ The live demo seeds an isolated workspace with **Northwind Logistics · Cloud IA
 ```
 rbac-graph-auditor/
 ├── backend/                      # Spring Boot 3.5 API (Java 21)
+│   ├── README.md                 # Backend layout, request flow, and test guide
 │   ├── src/main/java/com/rbacauditor/
 │   │   ├── graph/                # GraphAnalyzer (BFS, Tarjan SCC, DFS) and canonical graph model
 │   │   ├── ingest/               # JSON/CSV parsers, validation, graph assembly
-│   │   ├── drift/                # Snapshot diff and triggering-edge attribution
-│   │   ├── simulate/             # In-memory what-if analysis
-│   │   ├── snapshot/             # Snapshot and finding persistence plus API
-│   │   ├── connector/            # SnapshotConnector SPI, AWS IAM and GitHub plugins, scheduler, connector API
-│   │   ├── audit/                # Append-only audit log entity, service, and API
-│   │   ├── evidence/             # Printable evidence report and CSV export
-│   │   ├── auth/, workspace/, config/, common/   # Auth, tenant/role checks, member management, EncryptionService, errors
-│   │   └── demo/                 # Deterministic demo dataset
+│   │   ├── common/, config/      # API errors, security/JWT, rate limits, request tracing, encryption, properties
+│   │   ├── auth/                 # api, domain, repository, service — sessions, cookies, refresh tokens
+│   │   ├── workspace/            # api, domain, repository, service — workspaces, members, shared access checks
+│   │   ├── snapshot/             # api, domain, repository, service — ingest, graph persistence, analysis
+│   │   ├── finding/              # domain, repository — persisted findings and stable keys
+│   │   ├── drift/                # api, service — snapshot diff and triggering-edge attribution
+│   │   ├── simulate/             # api, service — in-memory what-if analysis
+│   │   ├── demo/                 # api, service — deterministic demo dataset
+│   │   ├── evidence/             # api, service — printable evidence report and CSV export
+│   │   ├── audit/                # api, domain, repository, service — append-only workspace ledger
+│   │   └── connector/            # api, domain, repository, service, provider — connector API, sync pipeline, scheduler, SnapshotConnector plugins (AWS IAM, GitHub)
 │   ├── src/main/resources/       # application.yml and Flyway migrations (V1–V5)
 │   └── src/test/                 # Unit, integration, management-port, and structured-logging tests
 ├── frontend/                     # React 18 + TypeScript + React Flow + Tailwind UI

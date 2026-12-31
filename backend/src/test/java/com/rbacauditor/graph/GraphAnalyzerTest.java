@@ -1,6 +1,6 @@
 package com.rbacauditor.graph;
 
-import com.rbacauditor.finding.FindingKeys;
+import com.rbacauditor.finding.domain.FindingKeys;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

@@ -1,6 +1,6 @@
 package com.rbacauditor.config;
 
-import com.rbacauditor.auth.AuthCookieService;
+import com.rbacauditor.auth.service.AuthCookieService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
