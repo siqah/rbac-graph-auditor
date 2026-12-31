@@ -49,7 +49,7 @@ function NotFoundPage() {
     <div className="flex min-h-screen flex-col items-center justify-center px-6 text-center">
       <LogoMark className="h-9 w-9" />
       <div className="eyebrow mt-6">Error 404</div>
-      <h1 className="mt-3 font-serif text-[38px] leading-none tracking-[-0.025em] text-ink-950 sm:text-[46px]">
+      <h1 className="mt-3 text-[34px] font-semibold leading-tight tracking-[-0.03em] text-ink-950 sm:text-[40px]">
         This path leads nowhere.
       </h1>
       <p className="mt-4 max-w-md text-[13.5px] leading-relaxed text-ink-500">

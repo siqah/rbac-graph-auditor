@@ -48,7 +48,7 @@ export function FindingListItem({
   const severity = SEVERITY_META[finding.severity] ?? SEVERITY_META.MEDIUM;
   const typeMeta = FINDING_TYPE_META[finding.findingType];
   const summary = findingSummaryLine(finding);
-  const railColor = active ? '#B23A14' : severity.color;
+  const railColor = severity.color;
   const railWidth = active || finding.severity === 'CRITICAL' ? 2 : 1;
 
   const body = (
@@ -90,7 +90,11 @@ export function FindingListItem({
   const shared = cn(
     'group relative w-full border-b border-line pl-4 pr-3 text-left transition-colors duration-150 last:border-b-0',
     density === 'compact' ? 'py-2.5' : 'py-3',
-    active ? 'bg-accent-50/70' : onClick ? 'hover:bg-mist/50' : 'bg-transparent',
+    active
+      ? 'border-line-strong bg-mist/80'
+      : onClick
+        ? 'hover:bg-mist/50'
+        : 'bg-transparent',
     className,
   );
 

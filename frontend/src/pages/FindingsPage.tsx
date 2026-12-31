@@ -281,7 +281,7 @@ export function FindingsPage() {
                   {button.color ? (
                     <span
                       className="h-1.5 w-1.5 rounded-[1px]"
-                      style={{ backgroundColor: active ? '#FAF9F6' : button.color }}
+                      style={{ backgroundColor: button.color }}
                       aria-hidden="true"
                     />
                   ) : null}
@@ -357,7 +357,7 @@ export function FindingsPage() {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[11.5px] font-medium text-accent-700 underline decoration-accent-600/30 underline-offset-2 transition-colors hover:decoration-accent-700"
+                className="inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[11.5px] font-medium text-ink-700 underline decoration-line-strong underline-offset-2 transition-colors hover:text-ink-950"
               >
                 Clear filters
               </button>

@@ -43,7 +43,7 @@ export function SeverityDonut({
           cy={CENTER}
           r={RADIUS}
           fill="none"
-          stroke="#E7E3D9"
+          className="stroke-mist"
           strokeWidth={STROKE}
         />
         {total > 0

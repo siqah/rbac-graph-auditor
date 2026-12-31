@@ -16,27 +16,28 @@ function signed(value: number): string {
 }
 
 function deltaInk(delta: number): string {
-  return delta === 0 ? 'text-ink-400' : 'text-ink-950';
+  if (delta === 0) return 'text-ink-500';
+  return delta < 0 ? 'text-safe' : 'text-critical';
 }
 
 function DeltaTile({ label, before, after }: { label: string; before: number; after: number }) {
   const delta = after - before;
   return (
-    <div className="min-w-0 rounded border border-line bg-paper px-3 py-2.5">
+    <div className="min-w-0 rounded-md border border-line bg-canvas px-2.5 py-2">
       <div className="flex items-center justify-between gap-1.5">
-        <span className="truncate font-mono text-[9px] uppercase tracking-[0.12em] text-ink-400">
+        <span className="truncate font-mono text-[8.5px] uppercase tracking-[0.1em] text-ink-500">
           {label}
         </span>
-        <span className={cn('shrink-0 font-mono text-[10px] font-medium leading-none', deltaInk(delta))}>
+        <span className={cn('shrink-0 font-mono text-[9.5px] font-semibold leading-none', deltaInk(delta))}>
           {signed(delta)}
         </span>
       </div>
       <div className="mt-1.5 flex items-baseline gap-1.5 font-mono">
-        <span className="text-[12px] text-ink-400">{before}</span>
-        <span className="text-[10px] text-ink-300" aria-hidden="true">
+        <span className="text-[11px] text-ink-500">{before}</span>
+        <span className="text-[10px] text-ink-400" aria-hidden="true">
           →
         </span>
-        <span className="text-[17px] font-semibold leading-none text-ink-950">{after}</span>
+        <span className="text-[16px] font-semibold leading-none text-ink-950">{after}</span>
       </div>
     </div>
   );
@@ -65,13 +66,13 @@ function BlastChangeRow({
   onSelectNode: (externalId: string) => void;
 }) {
   return (
-    <div className="rounded border border-line bg-paper px-2.5 py-2">
+    <div className="rounded-md border border-line bg-canvas px-2.5 py-2">
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => onSelectNode(change.externalId)}
           title={`Inspect ${change.label} in the graph`}
-          className="min-w-0 truncate text-left text-[12px] font-medium text-ink-900 underline decoration-transparent underline-offset-2 transition-colors hover:text-accent-700 hover:decoration-accent-600/40"
+          className="min-w-0 truncate text-left text-[12px] font-medium text-ink-900 underline decoration-transparent underline-offset-2 transition-colors hover:text-ink-950 hover:decoration-line-strong"
         >
           {change.label}
         </button>
@@ -177,13 +178,33 @@ export function WhatIfPanel({
       );
     }
     return (
-      <div className="p-4 sm:p-5" role="status" aria-live="polite">
-        <div className="flex flex-col items-center justify-center gap-3 rounded border border-line bg-paper px-6 py-12 text-center">
-          <Spinner className="h-5 w-5 text-ink-700" />
-          <div className="text-[13px] font-medium text-ink-900">Re-running the analyzer…</div>
-          <div className="max-w-[280px] text-[11.5px] leading-relaxed text-ink-400">
-            Running BFS, Tarjan SCC, DFS and the shadow-admin check on the modified graph.
+      <div className="space-y-4 p-4 sm:p-5" role="status" aria-live="polite">
+        <span className="sr-only">
+          Re-running the analyzer on the modified graph: BFS, Tarjan SCC, DFS and the shadow-admin
+          check.
+        </span>
+        <div aria-hidden="true" className="space-y-4">
+          <div>
+            <div className="skeleton h-2.5 w-28 rounded" />
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              {[0, 1, 2, 3, 4, 5].map((index) => (
+                <div key={index} className="rounded-md border border-line bg-raised/60 p-3">
+                  <div className="skeleton h-2.5 w-16 rounded" />
+                  <div className="skeleton mt-2.5 h-5 w-20 rounded" />
+                  <div className="skeleton mt-2 h-2.5 w-12 rounded opacity-70" />
+                </div>
+              ))}
+            </div>
           </div>
+          <div className="rounded-md border border-line bg-canvas p-3">
+            <div className="skeleton h-2.5 w-24 rounded" />
+            <div className="skeleton mt-3 h-3 w-full rounded" />
+            <div className="skeleton mt-2 h-3 w-4/5 rounded" />
+            <div className="skeleton mt-2 h-3 w-2/3 rounded" />
+          </div>
+          <p className="px-1 text-center font-mono text-[10px] text-ink-400">
+            Running BFS, Tarjan SCC, DFS and the shadow-admin check…
+          </p>
         </div>
       </div>
     );
@@ -269,7 +290,7 @@ export function WhatIfPanel({
             return (
               <div
                 key={edge.id}
-                className="flex items-center gap-2 border border-line border-l-2 border-l-accent-600 bg-paper px-2.5 py-2"
+                className="flex items-center gap-2 rounded-md border border-line border-l-2 border-l-critical bg-canvas px-2.5 py-2"
               >
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[12px] text-ink-900">

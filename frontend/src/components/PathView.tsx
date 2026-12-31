@@ -1,5 +1,7 @@
 import {
   NODE_TYPE_META,
+  SEMANTIC_COLORS,
+  SEVERITY_META,
   edgeTripleKey,
   edgeTypeLabel,
 } from '../lib/presentation';
@@ -13,6 +15,8 @@ interface PathViewProps {
   finding: FindingShape;
   /** When provided, only edges whose triple is in this set are visually emphasized. */
   emphasizedEdges?: Set<string>;
+  /** Semantic accent for emphasized edges; defaults to the finding severity color. */
+  accentColor?: string;
   onNodeClick?: (externalId: string) => void;
   className?: string;
 }
@@ -92,8 +96,11 @@ function EdgeConnector({
   return (
     <div className="flex items-center gap-2 py-1 pl-4">
       <span
-        className="w-3 shrink-0 text-center font-mono text-[11px] leading-none"
-        style={{ color: emphasized ? color : '#B8B2A4' }}
+        className={cn(
+          'w-3 shrink-0 text-center font-mono text-[11px] leading-none',
+          emphasized ? undefined : 'text-ink-400',
+        )}
+        style={emphasized ? { color } : undefined}
         aria-hidden="true"
       >
         ↓
@@ -137,9 +144,16 @@ function EdgeConnector({
  * With no `emphasizedEdges` the whole chain is rendered in ink. Drift views provide a set of
  * triggering edges, which are highlighted with the semantic accent.
  */
-export function PathView({ finding, emphasizedEdges, onNodeClick, className }: PathViewProps) {
+export function PathView({
+  finding,
+  emphasizedEdges,
+  accentColor,
+  onNodeClick,
+  className,
+}: PathViewProps) {
   const { findingType, path } = finding;
-  const highlightColor = emphasizedEdges ? '#B23A14' : '#17150F';
+  const severityColor = SEVERITY_META[finding.severity]?.color ?? SEMANTIC_COLORS.critical;
+  const highlightColor = emphasizedEdges ? accentColor ?? severityColor : SEMANTIC_COLORS.neutral;
   const nodeById = new Map(path.nodes.map((node) => [node.externalId, node]));
   const isEmphasized = (edge: PathEdge) =>
     emphasizedEdges
@@ -202,7 +216,10 @@ export function PathView({ finding, emphasizedEdges, onNodeClick, className }: P
                   >
                     <span className="font-medium text-ink-800">{source?.label ?? edge.source}</span>
                     <span
-                      className="rounded-sm border px-1.5 py-0.5 font-mono text-[9.5px]"
+                      className={cn(
+                        'rounded-sm border px-1.5 py-0.5 font-mono text-[9.5px]',
+                        emphasized ? undefined : 'border-line bg-canvas text-ink-400',
+                      )}
                       style={
                         emphasized
                           ? {
@@ -210,7 +227,7 @@ export function PathView({ finding, emphasizedEdges, onNodeClick, className }: P
                               backgroundColor: `${highlightColor}0d`,
                               borderColor: `${highlightColor}55`,
                             }
-                          : { borderColor: '#D8D3C6', color: '#777164' }
+                          : undefined
                       }
                     >
                       {edge.edgeType}

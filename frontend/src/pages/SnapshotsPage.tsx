@@ -10,6 +10,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Button,
   EmptyState,
+  ErrorBlock,
+  LoadingBlock,
   Notice,
   PageHeader,
   SourceBadge,
@@ -151,7 +153,15 @@ function GuideCard({
 
 export function SnapshotsPage() {
   const { demoEnabled } = useAuth();
-  const { workspace, snapshots, selectedSnapshotId, selectSnapshot } = useShell();
+  const {
+    workspace,
+    snapshots,
+    snapshotsLoading,
+    snapshotsError,
+    refetchSnapshots,
+    selectedSnapshotId,
+    selectSnapshot,
+  } = useShell();
   const canWriteWorkspace = canWrite(workspace.role);
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -285,31 +295,53 @@ export function SnapshotsPage() {
 
   const activeSnapshot = snapshots.find((snapshot) => snapshot.id === selectedSnapshotId) ?? null;
 
+  const header = (
+    <PageHeader
+      eyebrow={`Snapshots · ${workspace.name}`}
+      title="Snapshots & ingest"
+      description={
+        canWriteWorkspace
+          ? demoEnabled
+            ? 'Upload JSON or CSV IAM exports, seed the enterprise demo, and choose which snapshot powers the overview, graph explorer and findings.'
+            : 'Upload JSON or CSV IAM exports and choose which snapshot powers the overview, graph explorer and findings.'
+          : 'Review the snapshots captured for this workspace, choose which one powers the overview, graph explorer and findings, and open its printable evidence pack.'
+      }
+      actions={
+        activeSnapshot ? (
+          <>
+            <Link to="/app/evidence" className={buttonClass('secondary', 'sm')}>
+              Evidence pack
+            </Link>
+            <Link to="/app/graph" className={buttonClass('secondary', 'sm')}>
+              Open active snapshot in graph
+            </Link>
+          </>
+        ) : undefined
+      }
+    />
+  );
+
+  if (snapshotsLoading && snapshots.length === 0) {
+    return (
+      <div className="space-y-5">
+        {header}
+        <LoadingBlock label="Loading snapshots…" />
+      </div>
+    );
+  }
+
+  if (snapshotsError && snapshots.length === 0) {
+    return (
+      <div className="space-y-5">
+        {header}
+        <ErrorBlock message={snapshotsError} onRetry={refetchSnapshots} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
-      <PageHeader
-        eyebrow={`Snapshots · ${workspace.name}`}
-        title="Snapshots & ingest"
-        description={
-          canWriteWorkspace
-            ? demoEnabled
-              ? 'Upload JSON or CSV IAM exports, seed the enterprise demo, and choose which snapshot powers the overview, graph explorer and findings.'
-              : 'Upload JSON or CSV IAM exports and choose which snapshot powers the overview, graph explorer and findings.'
-            : 'Review the snapshots captured for this workspace, choose which one powers the overview, graph explorer and findings, and open its printable evidence pack.'
-        }
-        actions={
-          activeSnapshot ? (
-            <>
-              <Link to="/app/evidence" className={buttonClass('secondary', 'sm')}>
-                Evidence pack
-              </Link>
-              <Link to="/app/graph" className={buttonClass('secondary', 'sm')}>
-                Open active snapshot in graph
-              </Link>
-            </>
-          ) : undefined
-        }
-      />
+      {header}
 
       {!canWriteWorkspace ? (
         <Notice tone="info" title="Read-only access">
@@ -320,7 +352,7 @@ export function SnapshotsPage() {
 
       {/* Success banners */}
       {lastIngest ? (
-        <section className="panel border-l-2 border-l-ink-950 p-4 sm:p-5" role="status">
+        <section className="panel border-l-2 border-l-safe p-4 sm:p-5" role="status">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -388,7 +420,7 @@ export function SnapshotsPage() {
       ) : null}
 
       {demoSnapshots && demoSnapshots.length > 0 ? (
-        <section className="panel border-l-2 border-l-accent-600 p-4 sm:p-5" role="status">
+        <section className="panel border-l-2 border-l-safe p-4 sm:p-5" role="status">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -487,7 +519,7 @@ export function SnapshotsPage() {
               className={cn(
                 'relative flex min-h-[168px] cursor-pointer flex-col items-center justify-center rounded border border-dashed px-4 py-6 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 focus-visible:ring-offset-paper',
                 dragActive
-                  ? 'border-accent-600 bg-accent-50'
+                  ? 'border-accent-500 bg-accent-50'
                   : file
                     ? 'border-line-strong bg-canvas hover:border-ink-400'
                     : 'border-line-strong bg-canvas hover:border-ink-400 hover:bg-mist/60',
@@ -520,8 +552,8 @@ export function SnapshotsPage() {
                     Drop or browse
                   </span>
                   <div className="mt-2 text-[13.5px] font-medium text-ink-950">
-                    Drop a <span className="font-mono text-[12px] text-accent-700">.json</span> or{' '}
-                    <span className="font-mono text-[12px] text-accent-700">.csv</span> export here
+                    Drop a <span className="font-mono text-[12px] text-ink-900">.json</span> or{' '}
+                    <span className="font-mono text-[12px] text-ink-900">.csv</span> export here
                   </div>
                   <div className="mt-1 text-[12px] text-ink-400">or click to browse · up to 5 MB</div>
                 </>
@@ -537,7 +569,7 @@ export function SnapshotsPage() {
                   <span
                     className={cn(
                       'font-mono text-[10.5px]',
-                      label.length > MAX_LABEL_LENGTH ? 'text-accent-700' : 'text-ink-400',
+                      label.length > MAX_LABEL_LENGTH ? 'text-critical' : 'text-ink-400',
                     )}
                   >
                     {label.length}/{MAX_LABEL_LENGTH}
@@ -713,7 +745,7 @@ export function SnapshotsPage() {
                           <button
                             type="button"
                             onClick={() => selectSnapshot(snapshot.id)}
-                            className="truncate text-left text-[13.5px] font-medium text-ink-950 hover:text-accent-700"
+                            className="truncate text-left text-[13.5px] font-medium text-ink-950 hover:underline hover:decoration-line-strong hover:underline-offset-2"
                           >
                             {snapshot.label}
                           </button>

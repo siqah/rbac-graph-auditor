@@ -458,7 +458,7 @@ export function TeamPage() {
                     maxLength={254}
                     aria-invalid={addError ? true : undefined}
                     aria-describedby={addError ? 'member-email-error' : undefined}
-                    className={addError ? 'border-accent-600 focus:border-accent-600' : undefined}
+                    className={addError ? 'border-critical focus:border-critical' : undefined}
                   />
                 </div>
                 <div>
@@ -485,7 +485,7 @@ export function TeamPage() {
               <p className="text-[11.5px] leading-relaxed text-ink-400">{ROLE_META[addRole].description}</p>
 
               {addError ? (
-                <p id="member-email-error" className="text-[11.5px] leading-relaxed text-accent-700" role="alert">
+                <p id="member-email-error" className="text-[11.5px] leading-relaxed text-critical" role="alert">
                   {addError}
                 </p>
               ) : null}

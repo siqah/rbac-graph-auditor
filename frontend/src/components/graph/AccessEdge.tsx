@@ -2,6 +2,8 @@ import { BaseEdge, getBezierPath, type Edge, type EdgeProps } from '@xyflow/reac
 import type { EdgeType } from '../../lib/types';
 import { cn } from '../../lib/utils';
 
+export type AccessEdgeGlow = 'critical' | 'high' | 'neutral' | null;
+
 export type AccessEdgeData = {
   edgeId: number;
   edgeType: EdgeType;
@@ -11,6 +13,7 @@ export type AccessEdgeData = {
   color: string;
   highlighted: boolean;
   dimmed: boolean;
+  glowTone: AccessEdgeGlow;
   /** Zero-based index among parallel edges sharing the same source → target pair. */
   parallelIndex: number;
   parallelCount: number;
@@ -59,9 +62,6 @@ function buildGeometry(
   }
 
   if (route === 'same-column') {
-    // Both anchors sit on the right edge of their node (same x), so the edge bows out to the right
-    // of the column. Upward edges bow slightly wider than downward ones, separating the two arcs
-    // of a mutual-assumption cycle; parallel edges nest at increasing distances.
     const spread = parallelCount > 1 ? Math.abs(parallelIndex - (parallelCount - 1) / 2) : 0;
     const directionKick = sourceY > targetY ? 24 : 0;
     const out = 56 + directionKick + parallelIndex * 24 + spread * 10;
@@ -115,7 +115,7 @@ export function AccessEdge({
 }: EdgeProps<AccessFlowEdge>) {
   if (!data) return null;
 
-  const { label, color, highlighted, dimmed, parallelIndex, parallelCount, route } = data;
+  const { label, color, highlighted, dimmed, glowTone, parallelIndex, parallelCount, route } = data;
   const { path, labelX, labelY } = buildGeometry(
     sourceX,
     sourceY,
@@ -129,9 +129,10 @@ export function AccessEdge({
     parallelCount,
   );
 
-  const tagWidth = Math.max(46, label.length * 6 + 16);
-  const tagStroke = highlighted ? color : dimmed ? '#E2DED3' : '#D8D3C6';
-  const tagFill = highlighted ? '#FFFFFF' : dimmed ? '#B8B2A4' : '#777164';
+  const tagWidth = Math.max(48, label.length * 5.8 + 16);
+  const tagFill = highlighted ? color : '#161B26';
+  const tagStroke = highlighted ? color : dimmed ? '#222938' : '#2F3A4D';
+  const tagText = highlighted ? '#090B0F' : '#CBD5E1';
 
   return (
     <>
@@ -140,11 +141,17 @@ export function AccessEdge({
         path={path}
         markerEnd={markerEnd}
         interactionWidth={22}
-        className={cn('access-edge-base', highlighted && 'access-edge--animated')}
+        className={cn(
+          'access-edge-base',
+          highlighted && 'access-edge--animated',
+          highlighted && glowTone === 'critical' && 'access-edge--glow',
+          highlighted && glowTone === 'high' && 'access-edge--glow access-edge--severity-high',
+          highlighted && glowTone === 'neutral' && 'access-edge--glow access-edge--neutral',
+        )}
         style={{
           ...style,
           stroke: color,
-          strokeWidth: highlighted ? 2.2 : dimmed ? 1 : 1.35,
+          strokeWidth: highlighted ? 2.3 : dimmed ? 1 : 1.25,
           strokeLinecap: 'round',
         }}
       />
@@ -159,8 +166,8 @@ export function AccessEdge({
           y={-8}
           width={tagWidth}
           height={16}
-          rx={2}
-          fill={highlighted ? color : '#FAF9F6'}
+          rx={3}
+          fill={tagFill}
           stroke={tagStroke}
           strokeWidth={1}
         />
@@ -169,8 +176,8 @@ export function AccessEdge({
           y={0.5}
           textAnchor="middle"
           dominantBaseline="central"
-          fill={tagFill}
-          fontSize={8}
+          fill={tagText}
+          fontSize={7.8}
           fontWeight={600}
           letterSpacing="0.06em"
           style={{ fontFamily: "'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace" }}

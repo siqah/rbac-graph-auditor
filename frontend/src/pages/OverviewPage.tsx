@@ -10,7 +10,6 @@ import {
   ErrorBlock,
   PageHeader,
   SourceBadge,
-  Spinner,
   buttonClass,
   sourceLabel,
 } from '../components/ui';
@@ -18,6 +17,7 @@ import { api } from '../lib/api';
 import {
   NODE_TYPE_META,
   NODE_TYPE_ORDER,
+  SENSITIVITY_META,
   SEVERITY_META,
   countNodeTypes,
 } from '../lib/presentation';
@@ -33,13 +33,6 @@ import {
 
 const BLAST_PREVIEW_COUNT = 8;
 const PRIORITY_PREVIEW_COUNT = 6;
-
-const SENSITIVITY_BAR_COLOR: Record<Sensitivity, string> = {
-  CRITICAL: '#17150F',
-  HIGH: '#5C5648',
-  MEDIUM: '#969082',
-  LOW: '#D5D0C3',
-};
 
 function StatCell({
   label,
@@ -89,10 +82,10 @@ function BlastRow({
   onClick: () => void;
 }) {
   const segments: Array<{ key: Sensitivity; count: number; color: string }> = [
-    { key: 'CRITICAL', count: entry.criticalResources, color: SENSITIVITY_BAR_COLOR.CRITICAL },
-    { key: 'HIGH', count: entry.highResources, color: SENSITIVITY_BAR_COLOR.HIGH },
-    { key: 'MEDIUM', count: entry.mediumResources, color: SENSITIVITY_BAR_COLOR.MEDIUM },
-    { key: 'LOW', count: entry.lowResources, color: SENSITIVITY_BAR_COLOR.LOW },
+    { key: 'CRITICAL', count: entry.criticalResources, color: SENSITIVITY_META.CRITICAL.color },
+    { key: 'HIGH', count: entry.highResources, color: SENSITIVITY_META.HIGH.color },
+    { key: 'MEDIUM', count: entry.mediumResources, color: SENSITIVITY_META.MEDIUM.color },
+    { key: 'LOW', count: entry.lowResources, color: SENSITIVITY_META.LOW.color },
   ];
   return (
     <button
@@ -105,7 +98,7 @@ function BlastRow({
         className={cn(
           'flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border font-mono text-[10.5px]',
           entry.rank <= 3
-            ? 'border-ink-950 bg-ink-950 text-paper'
+            ? 'border-ink-500 bg-mist text-ink-950'
             : 'border-line bg-canvas text-ink-500',
         )}
       >
@@ -140,7 +133,7 @@ function BlastRow({
           className={cn(
             'inline-flex min-w-[54px] items-center justify-center rounded-sm border px-2 py-0.5 font-mono text-[10.5px]',
             entry.criticalResources > 0
-              ? 'border-ink-950 bg-ink-950 text-paper'
+              ? 'border-critical/40 bg-critical/10 text-critical'
               : 'border-line bg-canvas text-ink-400',
           )}
           title="Critical resources reached"
@@ -163,21 +156,82 @@ function BlastRow({
 
 function OverviewSkeleton() {
   return (
-    <div className="space-y-5" aria-hidden="true">
-      <div className="h-16 w-2/3 animate-pulse rounded-md bg-mist" />
-      <div className="grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
-        {[0, 1, 2, 3].map((index) => (
-          <div key={index} className="h-[172px] animate-pulse bg-paper/80" />
-        ))}
-      </div>
-      <div className="grid gap-5 xl:grid-cols-12">
-        <div className="space-y-5 xl:col-span-7">
-          <div className="panel h-[420px] animate-pulse bg-paper/80" />
-          <div className="panel h-[420px] animate-pulse bg-paper/80" />
+    <div className="space-y-5" role="status" aria-live="polite">
+      <span className="sr-only">Loading access overview…</span>
+      <div className="space-y-5" aria-hidden="true">
+        <div className="grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((index) => (
+            <div key={index} className="min-w-0 bg-paper p-5">
+              <div className="skeleton h-2.5 w-24 rounded" />
+              <div className="skeleton mt-3 h-8 w-16 rounded" />
+              <div className="skeleton mt-4 h-3 w-4/5 rounded" />
+              <div className="skeleton mt-2 h-3 w-3/5 rounded" />
+              <div className="skeleton mt-4 h-3 w-28 rounded" />
+            </div>
+          ))}
         </div>
-        <div className="space-y-5 xl:col-span-5">
-          <div className="panel h-[330px] animate-pulse bg-paper/80" />
-          <div className="panel h-[240px] animate-pulse bg-paper/80" />
+        <div className="grid items-start gap-5 xl:grid-cols-12">
+          <div className="space-y-5 xl:col-span-7">
+            <div className="panel p-5 sm:p-6">
+              <div className="flex items-start justify-between gap-4 border-b border-line pb-4">
+                <div className="space-y-2">
+                  <div className="skeleton h-4 w-40 rounded" />
+                  <div className="skeleton h-3 w-64 rounded" />
+                </div>
+                <div className="skeleton h-7 w-24 rounded-md" />
+              </div>
+              <div className="mt-3 divide-y divide-line">
+                {[0, 1, 2, 3, 4].map((index) => (
+                  <div key={index} className="flex items-center gap-4 py-3">
+                    <div className="skeleton h-6 w-6 shrink-0 rounded-sm" />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="skeleton h-3.5 w-2/5 rounded" />
+                      <div className="skeleton h-2.5 w-1/3 rounded" />
+                    </div>
+                    <div className="skeleton hidden h-2 w-32 rounded sm:block" />
+                    <div className="skeleton h-4 w-16 rounded" />
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="panel space-y-3 p-5 sm:p-6">
+              <div className="skeleton h-4 w-36 rounded" />
+              {[0, 1, 2, 3].map((index) => (
+                <div key={index} className="rounded border border-line p-3">
+                  <div className="skeleton h-2.5 w-28 rounded" />
+                  <div className="skeleton mt-2 h-3.5 w-3/4 rounded" />
+                  <div className="skeleton mt-2 h-2.5 w-1/2 rounded" />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-5 xl:col-span-5">
+            <div className="panel p-5 sm:p-6">
+              <div className="skeleton h-4 w-36 rounded" />
+              <div className="mt-5 flex items-center gap-6">
+                <div className="skeleton h-[148px] w-[148px] shrink-0 rounded-full" />
+                <div className="flex-1 space-y-3">
+                  {[0, 1, 2].map((index) => (
+                    <div key={index} className="skeleton h-2.5 w-full rounded" />
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="panel p-5 sm:p-6">
+              <div className="skeleton h-4 w-40 rounded" />
+              <div className="mt-4 space-y-3">
+                {[0, 1, 2, 3].map((index) => (
+                  <div key={index} className="skeleton h-3 w-full rounded" />
+                ))}
+              </div>
+            </div>
+            <div className="panel p-5 sm:p-6">
+              <div className="skeleton h-2.5 w-28 rounded" />
+              <div className="skeleton mt-3 h-5 w-3/4 rounded" />
+              <div className="skeleton mt-3 h-3 w-full rounded" />
+              <div className="skeleton mt-2 h-3 w-4/5 rounded" />
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -367,8 +421,23 @@ function GraphComposition({ analysis }: { analysis: AnalysisResponse }) {
       ) : graphQuery.isError ? (
         <p className="mt-4 text-[12.5px] text-ink-400">Graph composition is unavailable right now.</p>
       ) : (
-        <div className="mt-4 flex items-center gap-2 text-[12.5px] text-ink-400">
-          <Spinner className="h-3.5 w-3.5" /> Loading node composition…
+        <div className="mt-4 space-y-2.5" role="status" aria-live="polite">
+          <span className="sr-only">Loading node composition…</span>
+          <div className="skeleton h-2.5 w-full rounded" aria-hidden="true" />
+          <div
+            className="grid grid-cols-2 gap-x-6 gap-y-2.5 sm:grid-cols-3"
+            aria-hidden="true"
+          >
+            {NODE_TYPE_ORDER.map((type) => (
+              <div
+                key={type}
+                className="flex items-center justify-between gap-2 border-b border-line/60 pb-1.5"
+              >
+                <div className="skeleton h-3 w-20 rounded" />
+                <div className="skeleton h-3 w-6 rounded" />
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </section>
@@ -538,7 +607,7 @@ export function OverviewPage() {
             <div className="mt-3">
               <div className="h-1.5 w-full overflow-hidden bg-mist">
                 <div
-                  className="h-full bg-ink-950 transition-all duration-500"
+                  className="h-full bg-critical transition-all duration-500"
                   style={{ width: `${criticalShare}%` }}
                 />
               </div>
@@ -615,7 +684,10 @@ export function OverviewPage() {
                   </span>
                 ))}
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-[1px] bg-ink-200" />
+                  <span
+                    className="h-1.5 w-1.5 rounded-[1px]"
+                    style={{ backgroundColor: SENSITIVITY_META.LOW.color }}
+                  />
                   Low
                 </span>
               </div>

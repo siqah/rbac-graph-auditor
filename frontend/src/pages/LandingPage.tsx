@@ -3,7 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Logo, LogoMark } from '../components/Logo';
 import { Button, Notice, buttonClass } from '../components/ui';
 import { useAuth } from '../lib/auth';
-import { NODE_TYPE_META, NODE_TYPE_ORDER, edgeTypeLabel } from '../lib/presentation';
+import {
+  NODE_TYPE_META,
+  NODE_TYPE_ORDER,
+  SEMANTIC_COLORS,
+  edgeTypeLabel,
+} from '../lib/presentation';
 import type { EdgeType, NodeType } from '../lib/types';
 import { cn } from '../lib/utils';
 
@@ -117,11 +122,12 @@ const DEMO_ADDED_EDGES: Array<{ from: string; to: string; type: EdgeType }> = [
 ];
 const DEMO_REMOVED_EDGE = { from: 'role:staging_ops', to: 'role:deployer', type: 'ASSUMES' as EdgeType };
 
-const DEMO_STATS: Array<{ value: string; label: string; sub: string }> = [
+const DEMO_STATS: Array<{ value: string; label: string; sub: string; tone?: string }> = [
   {
     value: '+20',
     label: 'new critical escalation paths',
     sub: '0 new high paths',
+    tone: 'text-critical',
   },
   {
     value: '65',
@@ -132,11 +138,13 @@ const DEMO_STATS: Array<{ value: string; label: string; sub: string }> = [
     value: '−1',
     label: 'circular inheritance resolved',
     sub: 'staging_ops ⇄ deployer',
+    tone: 'text-safe',
   },
   {
     value: '9',
     label: 'shadow admins',
     sub: 'reach ≥ 3 of 5 critical resources',
+    tone: 'text-high',
   },
   {
     value: '110',
@@ -167,12 +175,12 @@ function HeroChainNode({
     <div
       className={cn(
         'flex items-center gap-3 rounded border px-3 py-2.5',
-        isTarget ? 'border-ink-950 bg-raised' : 'border-line bg-canvas',
+        isTarget ? 'border-critical/40 bg-critical/[0.06]' : 'border-line bg-canvas',
       )}
     >
       <span
         className="flex h-7 w-8 shrink-0 items-center justify-center rounded-sm border border-line bg-paper font-mono text-[9px] font-semibold tracking-[0.06em]"
-        style={{ color: isTarget ? '#17150F' : meta.color }}
+        style={{ color: isTarget ? SEMANTIC_COLORS.critical : meta.color }}
         aria-hidden="true"
       >
         {meta.code}
@@ -193,7 +201,7 @@ function HeroChainNode({
         </div>
       </div>
       {isTarget ? (
-        <span className="shrink-0 rounded-sm bg-ink-950 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase leading-none tracking-[0.1em] text-paper">
+        <span className="shrink-0 rounded border border-critical/40 bg-critical/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase leading-none tracking-[0.1em] text-critical">
           Critical
         </span>
       ) : (
@@ -213,7 +221,7 @@ function HeroVisual() {
           <span className="truncate font-mono text-[10px] text-ink-400">
             prod-2026-12-27 (post-change)
           </span>
-          <span className="shrink-0 rounded-sm bg-ink-950 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase leading-none tracking-[0.1em] text-paper">
+          <span className="shrink-0 rounded border border-critical/40 bg-critical/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase leading-none tracking-[0.1em] text-critical">
             Critical
           </span>
         </div>
@@ -256,12 +264,17 @@ function HeroVisual() {
 
       <div className="mt-3 grid grid-cols-3 gap-px overflow-hidden rounded-md border border-line bg-line">
         {[
-          { value: '−1', label: 'cycle resolved', sub: 'Tarjan SCC' },
-          { value: '9', label: 'shadow admins', sub: '≥ 60% critical reach' },
-          { value: '+20', label: 'new critical paths', sub: '3 added edges' },
+          { value: '−1', label: 'cycle resolved', sub: 'Tarjan SCC', tone: 'text-safe' },
+          { value: '9', label: 'shadow admins', sub: '≥ 60% critical reach', tone: 'text-high' },
+          { value: '+20', label: 'new critical paths', sub: '3 added edges', tone: 'text-critical' },
         ].map((item) => (
           <div key={item.label} className="min-w-0 bg-paper px-3 py-3 sm:px-4">
-            <div className="font-mono text-[19px] font-semibold leading-none tracking-[-0.02em] text-ink-950">
+            <div
+              className={cn(
+                'font-mono text-[19px] font-semibold leading-none tracking-[-0.02em]',
+                item.tone,
+              )}
+            >
               {item.value}
             </div>
             <div className="mt-2 text-[11px] font-medium leading-tight text-ink-700">
@@ -377,8 +390,8 @@ export function LandingPage() {
 
       <main>
         {/* Hero */}
-        <section className="border-b border-line bg-canvas">
-          <div className="mx-auto grid max-w-[1280px] items-start gap-12 px-5 pb-16 pt-12 sm:px-8 sm:pb-20 sm:pt-16 lg:grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)] lg:gap-14 lg:pt-20 xl:gap-20">
+        <section className="line-grid border-b border-line bg-canvas">
+          <div className="mx-auto grid max-w-[1280px] items-start gap-12 px-5 pb-12 pt-10 sm:px-8 sm:pb-16 sm:pt-14 lg:grid-cols-[minmax(0,1.04fr)_minmax(0,0.96fr)] lg:gap-14 lg:pt-16 xl:gap-16">
             <div>
               <div className="flex items-center gap-3 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-ink-500">
                 <span className="h-px w-8 bg-ink-950" aria-hidden="true" />
@@ -388,13 +401,13 @@ export function LandingPage() {
                 </span>
               </div>
 
-              <h1 className="mt-6 font-serif text-[46px] font-normal leading-[0.98] tracking-[-0.025em] text-ink-950 sm:text-[62px] lg:text-[64px] xl:text-[72px]">
+              <h1 className="mt-6 text-[40px] font-semibold leading-[1.02] tracking-[-0.04em] text-ink-950 sm:text-[54px] lg:text-[58px] xl:text-[64px]">
                 See every hidden
                 <br />
-                path to <span className="italic">privilege.</span>
+                path to <span className="text-critical">privilege.</span>
               </h1>
 
-              <p className="mt-6 max-w-[540px] text-[15px] leading-[1.7] text-ink-600 sm:text-[16px]">
+              <p className="mt-5 max-w-[540px] text-[14.5px] leading-[1.7] text-ink-500 sm:text-[15.5px]">
                 Upload an IAM export. In under a second, deterministic graph analysis proves who can
                 reach your most sensitive systems, why circular inheritance hides access, and exactly
                 which edge removal collapses the blast radius.
@@ -477,11 +490,11 @@ export function LandingPage() {
 
         {/* Method */}
         <section id="method" className="scroll-mt-16 border-b border-line bg-paper">
-          <div className="mx-auto max-w-[1280px] px-5 py-20 sm:px-8 sm:py-24">
+          <div className="mx-auto max-w-[1280px] px-5 py-14 sm:px-8 sm:py-20">
             <div className="grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-16">
               <div>
                 <div className="eyebrow">The hidden attack surface</div>
-                <h2 className="mt-3 font-serif text-[34px] font-normal leading-[1.06] tracking-[-0.022em] text-ink-950 sm:text-[42px]">
+                <h2 className="mt-3 text-[28px] font-semibold leading-[1.12] tracking-[-0.03em] text-ink-950 sm:text-[34px]">
                   Three graph questions every IAM export should answer.
                 </h2>
               </div>
@@ -525,10 +538,10 @@ export function LandingPage() {
 
         {/* Workflow */}
         <section id="workflow" className="scroll-mt-16 border-b border-line bg-canvas">
-          <div className="mx-auto grid max-w-[1280px] gap-12 px-5 py-20 sm:px-8 sm:py-24 lg:grid-cols-[0.82fr_1.18fr] lg:gap-16">
+          <div className="mx-auto grid max-w-[1280px] gap-10 px-5 py-14 sm:px-8 sm:py-20 lg:grid-cols-[0.82fr_1.18fr] lg:gap-16">
             <div>
               <div className="eyebrow">From export to proof</div>
-              <h2 className="mt-3 font-serif text-[34px] font-normal leading-[1.06] tracking-[-0.022em] text-ink-950 sm:text-[42px]">
+              <h2 className="mt-3 text-[28px] font-semibold leading-[1.12] tracking-[-0.03em] text-ink-950 sm:text-[34px]">
                 Four moves from raw IAM export to defensible proof.
               </h2>
               <p className="mt-4 max-w-md text-[15px] leading-[1.7] text-ink-600">
@@ -566,7 +579,7 @@ export function LandingPage() {
                   ))}
                 </div>
                 <p className="mt-3 max-w-md text-[12px] leading-relaxed text-ink-400">
-                  Node kinds are encoded by a monotonic ink ramp and a three-letter monospace code —
+                  Node kinds are encoded by a muted identity hue and a three-letter monospace code —
                   never by colour alone.
                 </p>
               </div>
@@ -592,7 +605,7 @@ export function LandingPage() {
                       {step.tags.map((tag, index) => (
                         <span key={tag} className="inline-flex items-center gap-2">
                           {index > 0 ? (
-                            <span className="text-ink-200" aria-hidden="true">
+                            <span className="text-ink-500" aria-hidden="true">
                               /
                             </span>
                           ) : null}
@@ -608,47 +621,47 @@ export function LandingPage() {
         </section>
 
         {/* Demo dataset */}
-        <section id="demo" className="scroll-mt-16 bg-ink-950 text-paper">
-          <div className="mx-auto grid max-w-[1280px] gap-12 px-5 py-20 sm:px-8 sm:py-24 lg:grid-cols-[1.02fr_0.98fr] lg:gap-16">
+        <section id="demo" className="scroll-mt-16 border-b border-line bg-paper">
+          <div className="mx-auto grid max-w-[1280px] gap-10 px-5 py-14 sm:px-8 sm:py-20 lg:grid-cols-[1.02fr_0.98fr] lg:gap-16">
             <div>
               <div className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-ink-400">
                 Enterprise demo dataset
               </div>
-              <h2 className="mt-3 font-serif text-[34px] font-normal leading-[1.06] tracking-[-0.022em] text-paper sm:text-[42px]">
+              <h2 className="mt-3 text-[28px] font-semibold leading-[1.12] tracking-[-0.03em] text-ink-950 sm:text-[34px]">
                 Northwind Logistics · Cloud IAM
               </h2>
-              <p className="mt-4 max-w-xl text-[14.5px] leading-[1.75] text-ink-300">
+              <p className="mt-4 max-w-xl text-[14px] leading-[1.75] text-ink-500">
                 A realistic 60-node cloud access graph — 14 identities, 8 groups, 11 roles, 11 policies
                 and 16 resources. Between the baseline and the post-change snapshot, three
                 innocent-looking edges were added and one circular inheritance edge was removed.
               </p>
 
-              <div className="mt-7 border-t border-white/15">
+              <div className="mt-7 border-t border-line">
                 {DEMO_ADDED_EDGES.map((edge) => (
                   <div
                     key={`${edge.from}-${edge.to}`}
-                    className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-white/10 py-2.5 font-mono text-[11px]"
+                    className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-line py-2.5 font-mono text-[11px]"
                   >
-                    <span className="w-[68px] shrink-0 rounded-sm bg-paper px-1.5 py-0.5 text-center text-[9.5px] font-semibold uppercase tracking-[0.06em] text-ink-950">
+                    <span className="w-[68px] shrink-0 rounded border border-safe/40 bg-safe/10 px-1.5 py-0.5 text-center text-[9.5px] font-semibold uppercase tracking-[0.06em] text-safe">
                       + added
                     </span>
-                    <span className="text-ink-100">{edge.from}</span>
-                    <span className="text-ink-500" aria-hidden="true">
+                    <span className="text-ink-900">{edge.from}</span>
+                    <span className="text-ink-400" aria-hidden="true">
                       →
                     </span>
-                    <span className="text-ink-100">{edge.to}</span>
+                    <span className="text-ink-900">{edge.to}</span>
                     <span className="text-ink-400">{edge.type}</span>
                   </div>
                 ))}
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-white/10 py-2.5 font-mono text-[11px]">
-                  <span className="w-[68px] shrink-0 rounded-sm border border-white/35 px-1.5 py-0.5 text-center text-[9.5px] font-semibold uppercase tracking-[0.06em] text-paper">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-line py-2.5 font-mono text-[11px]">
+                  <span className="w-[68px] shrink-0 rounded border border-critical/40 bg-critical/10 px-1.5 py-0.5 text-center text-[9.5px] font-semibold uppercase tracking-[0.06em] text-critical">
                     − removed
                   </span>
-                  <span className="text-ink-100">{DEMO_REMOVED_EDGE.from}</span>
-                  <span className="text-ink-500" aria-hidden="true">
+                  <span className="text-ink-900">{DEMO_REMOVED_EDGE.from}</span>
+                  <span className="text-ink-400" aria-hidden="true">
                     →
                   </span>
-                  <span className="text-ink-100">{DEMO_REMOVED_EDGE.to}</span>
+                  <span className="text-ink-900">{DEMO_REMOVED_EDGE.to}</span>
                   <span className="text-ink-400">{DEMO_REMOVED_EDGE.type}</span>
                 </div>
               </div>
@@ -678,13 +691,18 @@ export function LandingPage() {
               ) : null}
             </div>
 
-            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-white/15 bg-white/15 self-start">
+            <div className="grid grid-cols-2 gap-px self-start overflow-hidden rounded-md border border-line bg-line">
               {DEMO_STATS.map((stat) => (
-                <div key={stat.label} className="min-w-0 bg-ink-950 p-4 sm:p-5">
-                  <div className="font-mono text-[28px] font-medium leading-none tracking-[-0.03em] text-paper sm:text-[32px]">
+                <div key={stat.label} className="min-w-0 bg-paper p-4 sm:p-5">
+                  <div
+                    className={cn(
+                      'font-mono text-[28px] font-medium leading-none tracking-[-0.03em] sm:text-[32px]',
+                      stat.tone ?? 'text-ink-950',
+                    )}
+                  >
                     {stat.value}
                   </div>
-                  <div className="mt-2.5 text-[12px] font-medium leading-snug text-ink-100">
+                  <div className="mt-2.5 text-[12px] font-medium leading-snug text-ink-700">
                     {stat.label}
                   </div>
                   <div className="mt-1 font-mono text-[10px] leading-snug text-ink-400">
@@ -697,12 +715,12 @@ export function LandingPage() {
         </section>
 
         {/* Architecture */}
-        <section id="stack" className="scroll-mt-16 border-b border-line bg-paper">
-          <div className="mx-auto max-w-[1280px] px-5 py-20 sm:px-8 sm:py-24">
+        <section id="stack" className="scroll-mt-16 border-b border-line bg-canvas">
+          <div className="mx-auto max-w-[1280px] px-5 py-14 sm:px-8 sm:py-20">
             <div className="grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-16">
               <div>
                 <div className="eyebrow">Architecture</div>
-                <h2 className="mt-3 font-serif text-[34px] font-normal leading-[1.06] tracking-[-0.022em] text-ink-950 sm:text-[42px]">
+                <h2 className="mt-3 text-[28px] font-semibold leading-[1.12] tracking-[-0.03em] text-ink-950 sm:text-[34px]">
                   Evidence-grade engineering underneath.
                 </h2>
               </div>

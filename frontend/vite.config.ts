@@ -19,6 +19,11 @@ const apiProxy: ProxyOptions = {
 
 export default defineConfig({
   plugins: [react()],
+  build: {
+    // Keep font subsets as separate same-origin files: the nginx CSP allows `font-src 'self'`
+    // only, so small subsets (for example JetBrains Mono cyrillic-ext) must not be inlined.
+    assetsInlineLimit: (filePath) => !/\.(woff2?|ttf|otf|eot)$/i.test(filePath),
+  },
   server: {
     port: 5173,
     proxy: {

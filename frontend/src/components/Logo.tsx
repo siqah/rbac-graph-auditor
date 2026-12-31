@@ -5,19 +5,21 @@ export function LogoMark({ className }: { className?: string }) {
     <svg
       viewBox="0 0 32 32"
       fill="none"
-      className={cn('h-7 w-7', className)}
+      className={cn('h-7 w-7 shrink-0', className)}
       aria-hidden="true"
     >
-      <rect width="32" height="32" rx="4" fill="#17150F" />
+      <rect x="0.5" y="0.5" width="31" height="31" rx="7" fill="#0F131A" stroke="#2F3A4D" />
       <path
-        d="M11 9.5h4.2l5.2 6.5M11 22.5h4.2l5.2-6.5"
-        stroke="#FAF9F6"
-        strokeWidth="1.4"
-        strokeLinecap="square"
+        d="M9.2 10.4 16 16l-1.4 7.4M16 16l7.2 5.2M16 16l6.6-6.2"
+        stroke="#475569"
+        strokeWidth="1.25"
+        strokeLinecap="round"
       />
-      <rect x="7.4" y="7.4" width="4.2" height="4.2" fill="#FAF9F6" />
-      <rect x="7.4" y="20.4" width="4.2" height="4.2" fill="#FAF9F6" />
-      <rect x="20.4" y="13.9" width="4.2" height="4.2" fill="#DE9C7A" />
+      <circle cx="9" cy="10.2" r="2.5" fill="#7AA2D6" />
+      <circle cx="23" cy="9.6" r="2.5" fill="#9B8FD6" />
+      <circle cx="16" cy="16" r="2.8" fill="#2EB8D0" />
+      <circle cx="15" cy="24.6" r="2.5" fill="#EF4444" />
+      <circle cx="23.6" cy="21.6" r="2.2" fill="#8FA3BA" />
     </svg>
   );
 }
@@ -34,11 +36,11 @@ export function Logo({
       <LogoMark />
       {!compact ? (
         <span className="flex flex-col leading-none">
-          <span className="text-[14px] font-semibold tracking-[-0.02em] text-ink-950">
+          <span className="text-[13.5px] font-semibold tracking-[-0.02em] text-ink-950">
             RBAC Graph Auditor
           </span>
-          <span className="mt-1 hidden font-mono text-[8.5px] uppercase tracking-[0.18em] text-ink-400 sm:block">
-            continuous access control
+          <span className="mt-1 hidden font-mono text-[8px] uppercase tracking-[0.18em] text-ink-400 sm:block">
+            Precision security workbench
           </span>
         </span>
       ) : null}

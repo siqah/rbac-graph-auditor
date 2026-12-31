@@ -1,7 +1,7 @@
 import type { GraphEdge, GraphNode, NodeType } from './types';
 
-export const NODE_WIDTH = 204;
-export const NODE_HEIGHT = 58;
+export const NODE_WIDTH = 216;
+export const NODE_HEIGHT = 66;
 
 /** Semantic column for each node type, left to right: identities → groups → roles → policies → resources. */
 export const NODE_LAYER: Record<NodeType, number> = {

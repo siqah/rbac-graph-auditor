@@ -87,10 +87,10 @@ function ConnectorField({
         maxLength={maxLength}
         aria-invalid={error ? true : undefined}
         aria-describedby={descriptionId}
-        className={error ? 'border-accent-600 focus:border-accent-600' : undefined}
+        className={error ? 'border-critical focus:border-critical focus:ring-critical/20' : undefined}
       />
       {error ? (
-        <p id={`${id}-error`} className="mt-1.5 text-[11.5px] leading-relaxed text-accent-700">
+        <p id={`${id}-error`} className="mt-1.5 text-[11.5px] leading-relaxed text-critical">
           {error}
         </p>
       ) : hint ? (

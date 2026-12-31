@@ -136,7 +136,10 @@ function EvidenceFinding({ finding, index }: { finding: Finding; index: number }
     <article className="avoid-break py-4 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <SeverityBadge severity={finding.severity} />
+          <SeverityBadge
+            severity={finding.severity}
+            className={finding.severity === 'CRITICAL' ? 'evidence-critical' : undefined}
+          />
           <FindingTypeBadge type={finding.findingType} />
           <span className="font-mono text-[10px] text-ink-400">
             #{String(index + 1).padStart(2, '0')}
@@ -177,7 +180,7 @@ function EvidenceFinding({ finding, index }: { finding: Finding; index: number }
 function EvidenceDocument({ report }: { report: EvidenceReport }) {
   const { snapshot, summary, generatedBy } = report;
   return (
-    <article className="space-y-5 print:space-y-4" aria-label="Evidence document">
+    <article className="evidence-document space-y-5 print:space-y-4" aria-label="Evidence document">
       {/* Masthead */}
       <section className="panel p-5 sm:p-6 print:border-0 print:p-0">
         <div className="flex flex-col gap-4 border-b border-line pb-5 lg:flex-row lg:items-start lg:justify-between">
@@ -415,7 +418,14 @@ function EvidenceDocument({ report }: { report: EvidenceReport }) {
                     <td className="py-2.5 pr-3 text-right font-mono text-ink-900">
                       {entry.reachableResources}
                     </td>
-                    <td className="py-2.5 pr-3 text-right font-mono font-medium text-ink-950">
+                    <td
+                      className={cn(
+                        'py-2.5 pr-3 text-right font-mono font-medium',
+                        entry.criticalResources > 0
+                          ? 'text-critical evidence-critical'
+                          : 'text-ink-400',
+                      )}
+                    >
                       {entry.criticalResources}
                     </td>
                     <td className="py-2.5 pr-3 text-right font-mono text-ink-700">
@@ -511,6 +521,7 @@ export function EvidencePage() {
           ? `Printable, audit-ready record for ${selectedSnapshot.label}: scope, findings with proof paths and identity blast radius. Any workspace member can view, print or export it; CSV downloads are recorded in the audit log.`
           : 'A printable, audit-ready record of a snapshot: scope, findings with proof paths and identity blast radius.'
       }
+      className="print:hidden"
       actions={
         selectedSnapshot ? (
           <div className="flex flex-wrap items-center gap-2 print:hidden">
