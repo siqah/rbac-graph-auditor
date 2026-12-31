@@ -162,12 +162,21 @@ class ConnectorIntegrationTest {
 
         // Listings are scoped to the requested workspace.
         JsonNode ownerList = getJson("/api/connectors?workspaceId=" + owner.workspaceId(), owner.token(), 200);
-        assertThat(ownerList).hasSize(1);
-        assertThat(ownerList.get(0).get("id").asText()).isEqualTo(connectorId);
-        assertThat(ownerList.get(0).at("/summary/region").asText()).isEqualTo("us-east-1");
+        assertThat(ownerList.get("items")).hasSize(1);
+        assertThat(ownerList.get("page").asInt()).isZero();
+        assertThat(ownerList.get("size").asInt()).isEqualTo(50);
+        assertThat(ownerList.get("totalItems").asLong()).isEqualTo(1);
+        assertThat(ownerList.get("totalPages").asInt()).isEqualTo(1);
+        assertThat(ownerList.get("hasNext").asBoolean()).isFalse();
+        assertThat(ownerList.get("hasPrevious").asBoolean()).isFalse();
+        assertThat(ownerList.at("/items/0/id").asText()).isEqualTo(connectorId);
+        assertThat(ownerList.at("/items/0/summary/region").asText()).isEqualTo("us-east-1");
+        getJson("/api/connectors?workspaceId=" + owner.workspaceId() + "&page=-1", owner.token(), 400);
+        getJson("/api/connectors?workspaceId=" + owner.workspaceId() + "&size=0", owner.token(), 400);
+        getJson("/api/connectors?workspaceId=" + owner.workspaceId() + "&size=201", owner.token(), 400);
         JsonNode otherList = getJson("/api/connectors?workspaceId=" + other.workspaceId(), other.token(), 200);
-        assertThat(otherList).hasSize(1);
-        assertThat(otherList.get(0).get("id").asText()).isEqualTo(otherCreated.get("id").asText());
+        assertThat(otherList.get("items")).hasSize(1);
+        assertThat(otherList.at("/items/0/id").asText()).isEqualTo(otherCreated.get("id").asText());
         getJson("/api/connectors?workspaceId=" + owner.workspaceId(), other.token(), 404);
         getJson("/api/connectors?workspaceId=" + other.workspaceId(), owner.token(), 404);
 
@@ -190,8 +199,8 @@ class ConnectorIntegrationTest {
 
         // The synced snapshot flows through the normal snapshot and analysis endpoints.
         JsonNode snapshots = getJson("/api/workspaces/" + owner.workspaceId() + "/snapshots", owner.token(), 200);
-        assertThat(snapshots).hasSize(1);
-        assertThat(snapshots.get(0).get("id").asText()).isEqualTo(snapshotId);
+        assertThat(snapshots.get("items")).hasSize(1);
+        assertThat(snapshots.at("/items/0/id").asText()).isEqualTo(snapshotId);
         JsonNode analysis = getJson("/api/snapshots/" + snapshotId + "/analysis", owner.token(), 200);
         assertThat(analysis.at("/summary/totalFindings").asInt()).isEqualTo(synced.at("/summary/totalFindings").asInt());
         assertThat(getJson("/api/snapshots/" + snapshotId + "/graph", owner.token(), 200).get("nodes")).hasSize(4);
@@ -208,9 +217,10 @@ class ConnectorIntegrationTest {
         when(iamClientFactory.create(any())).thenReturn(failing);
         JsonNode failed = postJson("/api/connectors/" + connectorId + "/sync", owner.token(), null, 502);
         assertThat(failed.get("message").asText()).isEqualTo("AWS IAM request failed: AccessDenied.");
-        assertThat(getJson("/api/workspaces/" + owner.workspaceId() + "/snapshots", owner.token(), 200)).hasSize(1);
+        assertThat(getJson("/api/workspaces/" + owner.workspaceId() + "/snapshots", owner.token(), 200)
+                .get("items")).hasSize(1);
         JsonNode afterFailure = getJson("/api/connectors?workspaceId=" + owner.workspaceId(), owner.token(), 200);
-        assertThat(afterFailure.get(0).get("lastSnapshotId").asText()).isEqualTo(snapshotId);
+        assertThat(afterFailure.at("/items/0/lastSnapshotId").asText()).isEqualTo(snapshotId);
 
         // Tenant isolation on sync and delete returns 404 and does not mutate the owner's connector.
         postJson("/api/connectors/" + connectorId + "/sync", other.token(), null, 404);
@@ -226,7 +236,8 @@ class ConnectorIntegrationTest {
         mockMvc.perform(delete("/api/connectors/{id}", connectorId)
                         .cookie(new Cookie("rbac_access", owner.token())))
                 .andExpect(status().isNoContent());
-        assertThat(getJson("/api/connectors?workspaceId=" + owner.workspaceId(), owner.token(), 200)).isEmpty();
+        assertThat(getJson("/api/connectors?workspaceId=" + owner.workspaceId(), owner.token(), 200)
+                .get("items")).isEmpty();
         assertThat(getJson("/api/snapshots/" + snapshotId + "/analysis", owner.token(), 200)
                 .at("/snapshot/id").asText()).isEqualTo(snapshotId);
         assertThat(jdbcTemplate.queryForObject(

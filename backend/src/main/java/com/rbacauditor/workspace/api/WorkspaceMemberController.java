@@ -1,5 +1,6 @@
 package com.rbacauditor.workspace.api;
 
+import com.rbacauditor.common.PageResponse;
 import com.rbacauditor.config.AuthPrincipal;
 import com.rbacauditor.workspace.api.WorkspaceMemberDtos.AddMemberRequest;
 import com.rbacauditor.workspace.api.WorkspaceMemberDtos.MemberDto;
@@ -16,9 +17,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -32,9 +33,11 @@ public class WorkspaceMemberController {
     }
 
     @GetMapping
-    public List<MemberDto> list(@PathVariable UUID workspaceId,
-                                @AuthenticationPrincipal AuthPrincipal principal) {
-        return memberService.list(workspaceId, principal.userId());
+    public PageResponse<MemberDto> list(@PathVariable UUID workspaceId,
+                                        @RequestParam(value = "page", required = false) Integer page,
+                                        @RequestParam(value = "size", required = false) Integer size,
+                                        @AuthenticationPrincipal AuthPrincipal principal) {
+        return memberService.list(workspaceId, principal.userId(), page, size);
     }
 
     @PostMapping

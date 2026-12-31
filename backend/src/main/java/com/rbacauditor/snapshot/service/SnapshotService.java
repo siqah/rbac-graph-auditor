@@ -9,6 +9,8 @@ import com.rbacauditor.snapshot.repository.SnapshotRepository;
 import com.rbacauditor.audit.domain.AuditActions;
 import com.rbacauditor.audit.service.AuditLogService;
 import com.rbacauditor.common.ApiException;
+import com.rbacauditor.common.PageResponse;
+import com.rbacauditor.common.Pagination;
 import com.rbacauditor.finding.domain.Finding;
 import com.rbacauditor.finding.repository.FindingRepository;
 import com.rbacauditor.graph.AnalysisResult;
@@ -159,11 +161,11 @@ public class SnapshotService {
     }
 
     @Transactional(readOnly = true)
-    public List<SnapshotDto> listSnapshots(UUID workspaceId, UUID userId) {
+    public PageResponse<SnapshotDto> listSnapshots(UUID workspaceId, UUID userId, Integer page, Integer size) {
         workspaceAccessService.requireWorkspace(workspaceId, userId);
-        return snapshotRepository.findByWorkspaceIdOrderByCreatedAtDesc(workspaceId).stream()
-                .map(SnapshotDto::from)
-                .toList();
+        return PageResponse.from(snapshotRepository
+                .findByWorkspaceIdOrderByCreatedAtDesc(workspaceId, Pagination.pageable(page, size))
+                .map(SnapshotDto::from));
     }
 
     @Transactional(readOnly = true)

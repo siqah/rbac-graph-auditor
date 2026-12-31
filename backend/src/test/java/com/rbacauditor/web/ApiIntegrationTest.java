@@ -59,9 +59,15 @@ class ApiIntegrationTest {
 
         // Demo seeds two snapshots: newest first (post-change), then baseline.
         JsonNode snapshots = getJson("/api/workspaces/" + workspaceId + "/snapshots", token, 200);
-        assertThat(snapshots).hasSize(2);
-        JsonNode current = snapshots.get(0);
-        JsonNode baseline = snapshots.get(1);
+        assertThat(snapshots.get("items")).hasSize(2);
+        assertThat(snapshots.get("page").asInt()).isZero();
+        assertThat(snapshots.get("size").asInt()).isEqualTo(50);
+        assertThat(snapshots.get("totalItems").asLong()).isEqualTo(2);
+        assertThat(snapshots.get("totalPages").asInt()).isEqualTo(1);
+        assertThat(snapshots.get("hasNext").asBoolean()).isFalse();
+        assertThat(snapshots.get("hasPrevious").asBoolean()).isFalse();
+        JsonNode current = snapshots.at("/items/0");
+        JsonNode baseline = snapshots.at("/items/1");
         String currentId = current.get("id").asText();
         String baselineId = baseline.get("id").asText();
         assertThat(current.get("label").asText()).contains("post-change");
@@ -194,7 +200,12 @@ class ApiIntegrationTest {
         String workspaceId = registered.get("activeWorkspaceId").asText();
         assertThat(registered.at("/user/email").asText()).isEqualTo(normalizedEmail);
         assertThat(registered.at("/workspaces/0/role").asText()).isEqualTo("OWNER");
-        assertThat(getJson("/api/workspaces/" + workspaceId + "/snapshots", token, 200)).isEmpty();
+        JsonNode emptySnapshots = getJson("/api/workspaces/" + workspaceId + "/snapshots", token, 200);
+        assertThat(emptySnapshots.get("items")).isEmpty();
+        assertThat(emptySnapshots.get("totalItems").asLong()).isZero();
+        assertThat(emptySnapshots.get("totalPages").asInt()).isZero();
+        assertThat(emptySnapshots.get("hasNext").asBoolean()).isFalse();
+        assertThat(emptySnapshots.get("hasPrevious").asBoolean()).isFalse();
 
         // Duplicate email (case-insensitive) and bad credentials.
         mockMvc.perform(post("/api/auth/register")
@@ -281,7 +292,31 @@ class ApiIntegrationTest {
         assertThat(seeded.at("/snapshots/0/totalEdges").asInt()).isEqualTo(68);
         assertThat(seeded.at("/snapshots/1/totalEdges").asInt()).isEqualTo(66);
         JsonNode allSnapshots = getJson("/api/workspaces/" + workspaceId + "/snapshots", token, 200);
-        assertThat(allSnapshots).hasSize(4);
+        assertThat(allSnapshots.get("items")).hasSize(4);
+        assertThat(allSnapshots.get("totalItems").asLong()).isEqualTo(4);
+
+        // Pagination slices the same newest-first ordering and validates page/size.
+        JsonNode firstPage = getJson(
+                "/api/workspaces/" + workspaceId + "/snapshots?page=0&size=2", token, 200);
+        assertThat(firstPage.get("items")).hasSize(2);
+        assertThat(firstPage.get("page").asInt()).isZero();
+        assertThat(firstPage.get("size").asInt()).isEqualTo(2);
+        assertThat(firstPage.get("totalItems").asLong()).isEqualTo(4);
+        assertThat(firstPage.get("totalPages").asInt()).isEqualTo(2);
+        assertThat(firstPage.get("hasNext").asBoolean()).isTrue();
+        assertThat(firstPage.get("hasPrevious").asBoolean()).isFalse();
+        assertThat(firstPage.at("/items/0/id").asText()).isEqualTo(allSnapshots.at("/items/0/id").asText());
+        JsonNode secondPage = getJson(
+                "/api/workspaces/" + workspaceId + "/snapshots?page=1&size=2", token, 200);
+        assertThat(secondPage.get("items")).hasSize(2);
+        assertThat(secondPage.get("page").asInt()).isEqualTo(1);
+        assertThat(secondPage.get("hasNext").asBoolean()).isFalse();
+        assertThat(secondPage.get("hasPrevious").asBoolean()).isTrue();
+        assertThat(secondPage.at("/items/0/id").asText()).isEqualTo(allSnapshots.at("/items/2/id").asText());
+        getJson("/api/workspaces/" + workspaceId + "/snapshots?page=-1", token, 400);
+        getJson("/api/workspaces/" + workspaceId + "/snapshots?size=0", token, 400);
+        getJson("/api/workspaces/" + workspaceId + "/snapshots?size=201", token, 400);
+        getJson("/api/workspaces/" + workspaceId + "/snapshots?size=abc", token, 400);
 
         // Drift requires snapshots that belong to the requested workspace.
         postJson("/api/auth/demo", null, null, 200);

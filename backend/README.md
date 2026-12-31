@@ -53,6 +53,10 @@ Each package (and the feature root packages) has a `package-info.java` describin
 
 Snapshot creation (upload or connector sync) always flows through `SnapshotService`, which parses or receives a `GraphPayload`, assembles the graph with `PolicyGraphAssembler`, persists nodes/edges, and stores analysis findings.
 
+## Pagination
+
+List endpoints for snapshots, workspace members, connectors, and audit logs accept `page` (zero-based, default `0`) and `size` (`1`–`200`, default `50`) query parameters and return `common.PageResponse<T>`: `{ items, page, size, totalItems, totalPages, hasNext, hasPrevious }`. Validation lives in `common/Pagination`, and invalid values return `400` through `ApiException`. Audit logs also accept the legacy `limit` parameter as an alias for `size`; `size` wins when both are supplied.
+
 ## Tests
 
 Tests live under `backend/src/test/java/com/rbacauditor/`:

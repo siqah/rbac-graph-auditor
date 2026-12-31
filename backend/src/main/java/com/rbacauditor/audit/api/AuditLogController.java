@@ -2,6 +2,7 @@ package com.rbacauditor.audit.api;
 
 import com.rbacauditor.audit.api.AuditDtos.AuditLogDto;
 import com.rbacauditor.audit.service.AuditLogService;
+import com.rbacauditor.common.PageResponse;
 import com.rbacauditor.config.AuthPrincipal;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -10,7 +11,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -24,9 +24,11 @@ public class AuditLogController {
     }
 
     @GetMapping
-    public List<AuditLogDto> list(@PathVariable UUID workspaceId,
-                                  @RequestParam(value = "limit", required = false) Integer limit,
-                                  @AuthenticationPrincipal AuthPrincipal principal) {
-        return auditLogService.list(workspaceId, principal.userId(), limit);
+    public PageResponse<AuditLogDto> list(@PathVariable UUID workspaceId,
+                                          @RequestParam(value = "page", required = false) Integer page,
+                                          @RequestParam(value = "size", required = false) Integer size,
+                                          @RequestParam(value = "limit", required = false) Integer limit,
+                                          @AuthenticationPrincipal AuthPrincipal principal) {
+        return auditLogService.list(workspaceId, principal.userId(), page, size, limit);
     }
 }

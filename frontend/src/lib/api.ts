@@ -14,6 +14,7 @@ import type {
   MeResponse,
   Member,
   MemberRole,
+  PageResponse,
   SimulationRequest,
   SimulationResponse,
   Snapshot,
@@ -238,8 +239,9 @@ export const api = {
     return request<MeResponse>('/api/auth/me');
   },
 
-  listSnapshots(workspaceId: string): Promise<Snapshot[]> {
-    return request<Snapshot[]>(`/api/workspaces/${workspaceId}/snapshots`);
+  async listSnapshots(workspaceId: string): Promise<Snapshot[]> {
+    const page = await request<PageResponse<Snapshot>>(`/api/workspaces/${workspaceId}/snapshots`);
+    return page.items;
   },
 
   getSnapshot(snapshotId: string): Promise<Snapshot> {
@@ -285,9 +287,10 @@ export const api = {
     return request<DriftReport>(`/api/workspaces/${workspaceId}/drift?${query.toString()}`);
   },
 
-  listConnectors(workspaceId: string): Promise<Connector[]> {
+  async listConnectors(workspaceId: string): Promise<Connector[]> {
     const query = new URLSearchParams({ workspaceId });
-    return request<Connector[]>(`/api/connectors?${query.toString()}`);
+    const page = await request<PageResponse<Connector>>(`/api/connectors?${query.toString()}`);
+    return page.items;
   },
 
   createConnector(input: CreateConnectorInput): Promise<Connector> {
@@ -309,8 +312,9 @@ export const api = {
     });
   },
 
-  listMembers(workspaceId: string): Promise<Member[]> {
-    return request<Member[]>(`/api/workspaces/${workspaceId}/members`);
+  async listMembers(workspaceId: string): Promise<Member[]> {
+    const page = await request<PageResponse<Member>>(`/api/workspaces/${workspaceId}/members`);
+    return page.items;
   },
 
   addMember(workspaceId: string, input: { email: string; role: MemberRole }): Promise<Member> {
@@ -333,9 +337,12 @@ export const api = {
     });
   },
 
-  listAuditLogs(workspaceId: string, limit = 50): Promise<AuditLogEntry[]> {
-    const query = new URLSearchParams({ limit: String(limit) });
-    return request<AuditLogEntry[]>(`/api/workspaces/${workspaceId}/audit-logs?${query.toString()}`);
+  async listAuditLogs(workspaceId: string, limit = 50): Promise<AuditLogEntry[]> {
+    const query = new URLSearchParams({ size: String(limit) });
+    const page = await request<PageResponse<AuditLogEntry>>(
+      `/api/workspaces/${workspaceId}/audit-logs?${query.toString()}`,
+    );
+    return page.items;
   },
 
   getEvidence(snapshotId: string): Promise<EvidenceReport> {

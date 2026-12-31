@@ -128,11 +128,27 @@ class WorkspaceRolesIntegrationTest {
         assertWorkspaceRole(viewer, workspaceId, "VIEWER");
         assertThat(getJson("/api/auth/me", editor.token(), 200).get("workspaces")).hasSize(2);
         JsonNode members = getJson("/api/workspaces/" + workspaceId + "/members", viewer.token(), 200);
-        assertThat(members).hasSize(3);
-        assertThat(members.get(0).get("userId").asText()).isEqualTo(owner.userId());
-        assertThat(members.get(0).get("role").asText()).isEqualTo("OWNER");
-        assertThat(members.get(1).get("role").asText()).isEqualTo("EDITOR");
-        assertThat(members.get(2).get("role").asText()).isEqualTo("VIEWER");
+        assertThat(members.get("items")).hasSize(3);
+        assertThat(members.get("page").asInt()).isZero();
+        assertThat(members.get("size").asInt()).isEqualTo(50);
+        assertThat(members.get("totalItems").asLong()).isEqualTo(3);
+        assertThat(members.get("totalPages").asInt()).isEqualTo(1);
+        assertThat(members.get("hasNext").asBoolean()).isFalse();
+        assertThat(members.get("hasPrevious").asBoolean()).isFalse();
+        assertThat(members.at("/items/0/userId").asText()).isEqualTo(owner.userId());
+        assertThat(members.at("/items/0/role").asText()).isEqualTo("OWNER");
+        assertThat(members.at("/items/1/role").asText()).isEqualTo("EDITOR");
+        assertThat(members.at("/items/2/role").asText()).isEqualTo("VIEWER");
+        JsonNode secondMemberPage = getJson(
+                "/api/workspaces/" + workspaceId + "/members?page=1&size=2", viewer.token(), 200);
+        assertThat(secondMemberPage.get("items")).hasSize(1);
+        assertThat(secondMemberPage.get("totalItems").asLong()).isEqualTo(3);
+        assertThat(secondMemberPage.get("totalPages").asInt()).isEqualTo(2);
+        assertThat(secondMemberPage.get("hasNext").asBoolean()).isFalse();
+        assertThat(secondMemberPage.get("hasPrevious").asBoolean()).isTrue();
+        assertThat(secondMemberPage.at("/items/0/role").asText()).isEqualTo("VIEWER");
+        getJson("/api/workspaces/" + workspaceId + "/members?page=-1", viewer.token(), 400);
+        getJson("/api/workspaces/" + workspaceId + "/members?size=201", viewer.token(), 400);
         // Non-owner members cannot manage members.
         postJson("/api/workspaces/" + workspaceId + "/members", editor.token(),
                 body(Map.of("email", outsider.email(), "role", "VIEWER")), 403);
@@ -144,7 +160,8 @@ class WorkspaceRolesIntegrationTest {
                 .at("/snapshot/id").asText();
 
         // VIEWER can read everything and simulate, but cannot mutate workspace data.
-        assertThat(getJson("/api/workspaces/" + workspaceId + "/snapshots", viewer.token(), 200)).hasSize(1);
+        assertThat(getJson("/api/workspaces/" + workspaceId + "/snapshots", viewer.token(), 200)
+                .get("items")).hasSize(1);
         getJson("/api/snapshots/" + snapshotId, viewer.token(), 200);
         getJson("/api/snapshots/" + snapshotId + "/graph", viewer.token(), 200);
         getJson("/api/snapshots/" + snapshotId + "/analysis", viewer.token(), 200);
@@ -152,8 +169,8 @@ class WorkspaceRolesIntegrationTest {
                 "{\"removedEdgeIds\":[]}", 200);
         getJson("/api/workspaces/" + workspaceId + "/drift?base=" + snapshotId + "&compare=" + snapshotId,
                 viewer.token(), 200);
-        assertThat(getJson("/api/workspaces/" + workspaceId + "/audit-logs", viewer.token(), 200).size())
-                .isGreaterThan(0);
+        assertThat(getJson("/api/workspaces/" + workspaceId + "/audit-logs", viewer.token(), 200)
+                .get("items").size()).isGreaterThan(0);
         getJson("/api/workspaces/" + workspaceId + "/members", viewer.token(), 200);
 
         upload(viewer.token(), workspaceId, "viewer.json", "viewer upload", 403);
@@ -164,11 +181,13 @@ class WorkspaceRolesIntegrationTest {
         String editorSnapshotId = upload(editor.token(), workspaceId, "editor.json", "editor upload", 201)
                 .at("/snapshot/id").asText();
         assertThat(editorSnapshotId).isNotEqualTo(snapshotId);
-        assertThat(getJson("/api/workspaces/" + workspaceId + "/snapshots", owner.token(), 200)).hasSize(2);
+        assertThat(getJson("/api/workspaces/" + workspaceId + "/snapshots", owner.token(), 200)
+                .get("items")).hasSize(2);
         JsonNode demoLoaded = postJson("/api/workspaces/" + workspaceId + "/snapshots/demo",
                 editor.token(), null, 201);
         assertThat(demoLoaded.get("snapshots")).hasSize(2);
-        assertThat(getJson("/api/workspaces/" + workspaceId + "/snapshots", owner.token(), 200)).hasSize(4);
+        assertThat(getJson("/api/workspaces/" + workspaceId + "/snapshots", owner.token(), 200)
+                .get("items")).hasSize(4);
 
         JsonNode connector = postJson("/api/connectors", editor.token(),
                 body(connectorBody(workspaceId, "Editor AWS")), 201);
@@ -242,9 +261,9 @@ class WorkspaceRolesIntegrationTest {
         deleteReq("/api/workspaces/" + workspaceId + "/members/" + viewer.userId(), editor.token(), 204);
         getJson("/api/workspaces/" + workspaceId + "/snapshots", viewer.token(), 404);
         JsonNode finalMembers = getJson("/api/workspaces/" + workspaceId + "/members", editor.token(), 200);
-        assertThat(finalMembers).hasSize(1);
-        assertThat(finalMembers.get(0).get("userId").asText()).isEqualTo(editor.userId());
-        assertThat(finalMembers.get(0).get("role").asText()).isEqualTo("OWNER");
+        assertThat(finalMembers.get("items")).hasSize(1);
+        assertThat(finalMembers.at("/items/0/userId").asText()).isEqualTo(editor.userId());
+        assertThat(finalMembers.at("/items/0/role").asText()).isEqualTo("OWNER");
 
         // Member changes are recorded in the workspace audit trail.
         JsonNode auditLogs = getJson("/api/workspaces/" + workspaceId + "/audit-logs", editor.token(), 200);
@@ -331,7 +350,7 @@ class WorkspaceRolesIntegrationTest {
 
     private List<JsonNode> findAllAudit(JsonNode entries, String action) {
         List<JsonNode> matches = new ArrayList<>();
-        for (JsonNode entry : entries) {
+        for (JsonNode entry : entries.get("items")) {
             if (action.equals(entry.get("action").asText())) {
                 matches.add(entry);
             }

@@ -214,7 +214,7 @@ class EvidenceIntegrationTest {
         assertThat(exported.at("/metadata/rowCount").asInt()).isEqualTo(totalFindings);
         assertThat(exported.at("/metadata/fileName").asText()).isEqualTo(fileName);
         int exportedCount = 0;
-        for (JsonNode entry : audit) {
+        for (JsonNode entry : audit.get("items")) {
             if ("evidence.exported".equals(entry.get("action").asText())) {
                 exportedCount++;
             }
@@ -235,7 +235,7 @@ class EvidenceIntegrationTest {
         }
         JsonNode auditAfterClean = getJson("/api/workspaces/" + workspaceId + "/audit-logs", owner.token(), 200);
         boolean foundCleanExport = false;
-        for (JsonNode entry : auditAfterClean) {
+        for (JsonNode entry : auditAfterClean.get("items")) {
             if ("evidence.exported".equals(entry.get("action").asText())
                     && cleanId.equals(entry.get("entityId").asText())) {
                 foundCleanExport = true;
@@ -247,7 +247,7 @@ class EvidenceIntegrationTest {
     }
 
     private JsonNode findAudit(JsonNode entries, String action) {
-        for (JsonNode entry : entries) {
+        for (JsonNode entry : entries.get("items")) {
             if (action.equals(entry.get("action").asText())) {
                 return entry;
             }

@@ -6,23 +6,20 @@ import com.rbacauditor.audit.api.AuditDtos.AuditLogDto;
 import com.rbacauditor.auth.domain.AppUser;
 import com.rbacauditor.auth.repository.AppUserRepository;
 import com.rbacauditor.common.ApiException;
+import com.rbacauditor.common.PageResponse;
+import com.rbacauditor.common.Pagination;
 import com.rbacauditor.workspace.service.WorkspaceAccessService;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 @Service
 public class AuditLogService {
-
-    private static final int MIN_LIMIT = 1;
-    private static final int MAX_LIMIT = 200;
-    private static final int DEFAULT_LIMIT = 50;
 
     private final AuditLogRepository auditLogRepository;
     private final AppUserRepository userRepository;
@@ -72,18 +69,15 @@ public class AuditLogService {
     }
 
     @Transactional(readOnly = true)
-    public List<AuditLogDto> list(UUID workspaceId, UUID userId, Integer limit) {
+    public PageResponse<AuditLogDto> list(UUID workspaceId, UUID userId, Integer page, Integer size, Integer limit) {
         workspaceAccessService.requireWorkspace(workspaceId, userId);
-        int resolvedLimit = limit == null ? DEFAULT_LIMIT : limit;
-        if (resolvedLimit < MIN_LIMIT || resolvedLimit > MAX_LIMIT) {
-            throw ApiException.badRequest(
-                    "limit must be between " + MIN_LIMIT + " and " + MAX_LIMIT + ".");
+        if (size == null && limit != null && (limit < 1 || limit > Pagination.MAX_SIZE)) {
+            throw ApiException.badRequest("limit must be between 1 and " + Pagination.MAX_SIZE + ".");
         }
-        return auditLogRepository
-                .findByWorkspaceIdOrderByCreatedAtDesc(workspaceId, PageRequest.of(0, resolvedLimit))
-                .stream()
-                .map(AuditLogDto::from)
-                .toList();
+        Pageable pageable = Pagination.pageable(page, size != null ? size : limit);
+        return PageResponse.from(auditLogRepository
+                .findByWorkspaceIdOrderByCreatedAtDesc(workspaceId, pageable)
+                .map(AuditLogDto::from));
     }
 
     private String resolveActorLabel(UUID actorUserId) {

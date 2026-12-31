@@ -1,5 +1,6 @@
 package com.rbacauditor.snapshot.api;
 
+import com.rbacauditor.common.PageResponse;
 import com.rbacauditor.config.AuthPrincipal;
 import com.rbacauditor.snapshot.api.SnapshotDtos.AnalysisResponse;
 import com.rbacauditor.snapshot.api.SnapshotDtos.GraphResponse;
@@ -18,7 +19,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -32,9 +32,11 @@ public class SnapshotController {
     }
 
     @GetMapping("/workspaces/{workspaceId}/snapshots")
-    public List<SnapshotDto> listSnapshots(@PathVariable UUID workspaceId,
-                                           @AuthenticationPrincipal AuthPrincipal principal) {
-        return snapshotService.listSnapshots(workspaceId, principal.userId());
+    public PageResponse<SnapshotDto> listSnapshots(@PathVariable UUID workspaceId,
+                                                   @RequestParam(value = "page", required = false) Integer page,
+                                                   @RequestParam(value = "size", required = false) Integer size,
+                                                   @AuthenticationPrincipal AuthPrincipal principal) {
+        return snapshotService.listSnapshots(workspaceId, principal.userId(), page, size);
     }
 
     @PostMapping(value = "/workspaces/{workspaceId}/snapshots", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

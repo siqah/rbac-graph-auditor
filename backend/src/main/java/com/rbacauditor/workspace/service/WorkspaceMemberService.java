@@ -9,9 +9,12 @@ import com.rbacauditor.audit.service.AuditLogService;
 import com.rbacauditor.auth.domain.AppUser;
 import com.rbacauditor.auth.repository.AppUserRepository;
 import com.rbacauditor.common.ApiException;
+import com.rbacauditor.common.PageResponse;
+import com.rbacauditor.common.Pagination;
 import com.rbacauditor.workspace.api.WorkspaceMemberDtos.AddMemberRequest;
 import com.rbacauditor.workspace.api.WorkspaceMemberDtos.MemberDto;
 import com.rbacauditor.workspace.api.WorkspaceMemberDtos.UpdateMemberRoleRequest;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,24 +51,26 @@ public class WorkspaceMemberService {
     }
 
     @Transactional(readOnly = true)
-    public List<MemberDto> list(UUID workspaceId, UUID actorUserId) {
+    public PageResponse<MemberDto> list(UUID workspaceId, UUID actorUserId, Integer page, Integer size) {
         workspaceAccessService.requireWorkspace(workspaceId, actorUserId);
-        List<WorkspaceMember> members = memberRepository.findByWorkspaceIdOrderByCreatedAtAsc(workspaceId);
+        Page<WorkspaceMember> members = memberRepository
+                .findByWorkspaceIdOrderByCreatedAtAsc(workspaceId, Pagination.pageable(page, size));
         if (members.isEmpty()) {
-            return List.of();
+            return PageResponse.of(List.of(), members.getNumber(), members.getSize(), members.getTotalElements());
         }
         Map<UUID, AppUser> usersById = new HashMap<>();
-        for (AppUser user : userRepository.findAllById(members.stream().map(WorkspaceMember::getUserId).toList())) {
+        for (AppUser user : userRepository.findAllById(
+                members.getContent().stream().map(WorkspaceMember::getUserId).toList())) {
             usersById.put(user.getId(), user);
         }
-        List<MemberDto> result = new ArrayList<>(members.size());
-        for (WorkspaceMember member : members) {
+        List<MemberDto> result = new ArrayList<>(members.getNumberOfElements());
+        for (WorkspaceMember member : members.getContent()) {
             AppUser user = usersById.get(member.getUserId());
             if (user != null) {
                 result.add(MemberDto.from(member, user));
             }
         }
-        return List.copyOf(result);
+        return PageResponse.of(result, members.getNumber(), members.getSize(), members.getTotalElements());
     }
 
     @Transactional

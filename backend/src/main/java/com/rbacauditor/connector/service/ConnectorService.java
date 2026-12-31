@@ -12,6 +12,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rbacauditor.audit.domain.AuditActions;
 import com.rbacauditor.audit.service.AuditLogService;
 import com.rbacauditor.common.ApiException;
+import com.rbacauditor.common.PageResponse;
+import com.rbacauditor.common.Pagination;
 import com.rbacauditor.config.EncryptionService;
 import com.rbacauditor.connector.api.ConnectorDtos.ConnectorDto;
 import com.rbacauditor.connector.api.ConnectorDtos.ConnectorSyncResponse;
@@ -28,6 +30,7 @@ import com.rbacauditor.snapshot.service.SnapshotService;
 import com.rbacauditor.workspace.service.WorkspaceAccessService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -127,11 +130,11 @@ public class ConnectorService {
     }
 
     @Transactional(readOnly = true)
-    public List<ConnectorDto> list(UUID workspaceId, UUID userId) {
+    public PageResponse<ConnectorDto> list(UUID workspaceId, UUID userId, Integer page, Integer size) {
         workspaceAccessService.requireWorkspace(workspaceId, userId);
-        return connectorRepository.findByWorkspaceIdOrderByCreatedAtDesc(workspaceId).stream()
-                .map(this::toDto)
-                .toList();
+        Page<Connector> connectors = connectorRepository
+                .findByWorkspaceIdOrderByCreatedAtDesc(workspaceId, Pagination.pageable(page, size));
+        return PageResponse.from(connectors.map(this::toDto));
     }
 
     /**

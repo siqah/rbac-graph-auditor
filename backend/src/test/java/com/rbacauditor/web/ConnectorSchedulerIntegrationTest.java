@@ -139,11 +139,11 @@ class ConnectorSchedulerIntegrationTest {
 
         JsonNode scheduledSnapshots = getJson(
                 "/api/workspaces/" + ownerA.workspaceId() + "/snapshots", ownerA.token(), 200);
-        assertThat(scheduledSnapshots).hasSize(2);
-        String newSnapshotId = scheduledSnapshots.get(0).get("id").asText();
+        assertThat(scheduledSnapshots.get("items")).hasSize(2);
+        String newSnapshotId = scheduledSnapshots.at("/items/0/id").asText();
         assertThat(newSnapshotId).isNotEqualTo(baselineSnapshotId);
         JsonNode scheduledConnector = getJson(
-                "/api/connectors?workspaceId=" + ownerA.workspaceId(), ownerA.token(), 200).get(0);
+                "/api/connectors?workspaceId=" + ownerA.workspaceId(), ownerA.token(), 200).at("/items/0");
         assertThat(scheduledConnector.get("lastSnapshotId").asText()).isEqualTo(newSnapshotId);
         assertThat(scheduledConnector.get("lastSyncedAt").isNull()).isFalse();
 
@@ -200,9 +200,10 @@ class ConnectorSchedulerIntegrationTest {
         assertThat(failedEntry.get("entityId").asText()).isEqualTo(failingId);
         assertThat(failedEntry.at("/metadata/trigger").asText()).isEqualTo("scheduled");
         assertThat(failedEntry.at("/metadata/error").asText()).contains("AccessDenied");
-        assertThat(getJson("/api/workspaces/" + ownerB.workspaceId() + "/snapshots", ownerB.token(), 200)).isEmpty();
+        assertThat(getJson("/api/workspaces/" + ownerB.workspaceId() + "/snapshots", ownerB.token(), 200)
+                .get("items")).isEmpty();
         JsonNode failedConnector = getJson(
-                "/api/connectors?workspaceId=" + ownerB.workspaceId(), ownerB.token(), 200).get(0);
+                "/api/connectors?workspaceId=" + ownerB.workspaceId(), ownerB.token(), 200).at("/items/0");
         assertThat(failedConnector.get("lastSnapshotId").isNull()).isTrue();
 
         // Manual pulls use the same drift + CRITICAL audit pipeline and attribute the actor.
@@ -266,8 +267,11 @@ class ConnectorSchedulerIntegrationTest {
 
         JsonNode logs = getJson(
                 "/api/workspaces/" + owner.workspaceId() + "/audit-logs", owner.token(), 200);
+        assertThat(logs.get("page").asInt()).isZero();
+        assertThat(logs.get("size").asInt()).isEqualTo(50);
+        assertThat(logs.get("totalItems").asLong()).isGreaterThan(0);
         List<String> actions = new java.util.ArrayList<>();
-        for (JsonNode entry : logs) {
+        for (JsonNode entry : logs.get("items")) {
             actions.add(entry.get("action").asText());
         }
         assertThat(actions).contains(
@@ -286,12 +290,37 @@ class ConnectorSchedulerIntegrationTest {
         assertThat(demoLoaded.at("/metadata/snapshotIds").size()).isEqualTo(2);
         assertThat(demoLoaded.at("/metadata/labels").size()).isEqualTo(2);
 
-        // Limits are validated and applied.
+        // Limits are validated and applied; page/size is the primary API and limit stays as an alias.
         getJson("/api/workspaces/" + owner.workspaceId() + "/audit-logs?limit=0", owner.token(), 400);
         getJson("/api/workspaces/" + owner.workspaceId() + "/audit-logs?limit=201", owner.token(), 400);
         getJson("/api/workspaces/" + owner.workspaceId() + "/audit-logs?limit=abc", owner.token(), 400);
-        assertThat(getJson(
-                "/api/workspaces/" + owner.workspaceId() + "/audit-logs?limit=1", owner.token(), 200)).hasSize(1);
+        JsonNode legacyLimited = getJson(
+                "/api/workspaces/" + owner.workspaceId() + "/audit-logs?limit=1", owner.token(), 200);
+        assertThat(legacyLimited.get("items")).hasSize(1);
+        assertThat(legacyLimited.get("size").asInt()).isEqualTo(1);
+        assertThat(legacyLimited.get("totalItems").asLong()).isEqualTo(logs.get("totalItems").asLong());
+        assertThat(legacyLimited.get("hasNext").asBoolean())
+                .isEqualTo(legacyLimited.get("totalPages").asInt() > 1);
+        JsonNode firstAuditPage = getJson(
+                "/api/workspaces/" + owner.workspaceId() + "/audit-logs?page=0&size=2", owner.token(), 200);
+        assertThat(firstAuditPage.get("items")).hasSize(2);
+        assertThat(firstAuditPage.get("page").asInt()).isZero();
+        assertThat(firstAuditPage.get("size").asInt()).isEqualTo(2);
+        assertThat(firstAuditPage.get("totalPages").asInt())
+                .isEqualTo((int) Math.ceil(logs.get("totalItems").asLong() / 2.0));
+        assertThat(firstAuditPage.get("hasNext").asBoolean()).isTrue();
+        assertThat(firstAuditPage.get("hasPrevious").asBoolean()).isFalse();
+        JsonNode secondAuditPage = getJson(
+                "/api/workspaces/" + owner.workspaceId() + "/audit-logs?page=1&size=2", owner.token(), 200);
+        assertThat(secondAuditPage.get("items")).hasSize(logs.get("items").size() - 2);
+        assertThat(secondAuditPage.get("page").asInt()).isEqualTo(1);
+        assertThat(secondAuditPage.get("hasNext").asBoolean()).isFalse();
+        assertThat(secondAuditPage.get("hasPrevious").asBoolean()).isTrue();
+        assertThat(secondAuditPage.at("/items/0/id").asText())
+                .isEqualTo(logs.at("/items/2/id").asText());
+        getJson("/api/workspaces/" + owner.workspaceId() + "/audit-logs?page=-1", owner.token(), 400);
+        getJson("/api/workspaces/" + owner.workspaceId() + "/audit-logs?size=0", owner.token(), 400);
+        getJson("/api/workspaces/" + owner.workspaceId() + "/audit-logs?size=201", owner.token(), 400);
     }
 
     private void stubScriptedAwsChange(IamClient client) {
@@ -366,7 +395,7 @@ class ConnectorSchedulerIntegrationTest {
     }
 
     private JsonNode findAudit(JsonNode entries, String action) {
-        for (JsonNode entry : entries) {
+        for (JsonNode entry : entries.get("items")) {
             if (action.equals(entry.get("action").asText())) {
                 return entry;
             }

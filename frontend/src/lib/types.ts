@@ -41,6 +41,16 @@ export interface MeResponse {
   workspaces: Workspace[];
 }
 
+export interface PageResponse<T> {
+  items: T[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrevious: boolean;
+}
+
 export interface Snapshot {
   id: string;
   workspaceId: string;

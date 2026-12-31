@@ -10,6 +10,28 @@ Errors share a single JSON shape: `{ timestamp, status, error, message, path }`.
 
 Every API request accepts an optional `X-Request-Id` header. Valid values match `[A-Za-z0-9._:-]{1,128}` after trimming; missing or unsafe values are replaced with a generated UUID. The resolved ID is echoed in the `X-Request-Id` response header and appears as the top-level `requestId` field in structured JSON logs; workspace-scoped requests additionally log `workspaceId` after authorization.
 
+## Pagination
+
+List endpoints return a page envelope instead of a bare array:
+
+```json
+{
+  "items": [],
+  "page": 0,
+  "size": 50,
+  "totalItems": 0,
+  "totalPages": 0,
+  "hasNext": false,
+  "hasPrevious": false
+}
+```
+
+- Query parameters are `page` (zero-based, default `0`) and `size` (default `50`, allowed range `1`–`200`).
+- Invalid values (`page < 0`, `size < 1`, `size > 200`, or non-numeric strings) return `400`.
+- `items` keeps each endpoint's existing ordering and entry shape.
+- The paginated list endpoints are `GET /api/workspaces/{workspaceId}/snapshots`, `GET /api/workspaces/{workspaceId}/members`, `GET /api/connectors?workspaceId={workspaceId}`, and `GET /api/workspaces/{workspaceId}/audit-logs`.
+- Audit logs also accept the legacy `limit` query parameter as an alias for `size`. When both are provided, `size` takes precedence; invalid `limit` values return `400`.
+
 ## Roles and access rules
 
 Every workspace-scoped endpoint resolves membership through the workspace access service before touching data. In the table below, **Member** means any of the three workspace roles, **Editor+** means `EDITOR` or `OWNER`, and **Owner** means `OWNER` only.
@@ -33,7 +55,7 @@ Every workspace-scoped endpoint resolves membership through the workspace access
 | `POST` | `/api/auth/logout` | Refresh cookie (optional) | Revokes the presented refresh token if present and clears both cookies. Returns `204`. |
 | `GET` | `/api/auth/config` | Public | Returns `{ demoEnabled }` so the UI can hide demo actions when the feature is disabled. |
 | `GET` | `/api/auth/me` | Session | Returns `{ user, workspaces }` for the current session, including the caller's role in each workspace. |
-| `GET` | `/api/workspaces/{workspaceId}/snapshots` | Member | Lists snapshots in the workspace, newest first. |
+| `GET` | `/api/workspaces/{workspaceId}/snapshots` | Member | Paginated (`?page=&size=`) list of snapshots in the workspace, newest first, in the page envelope. |
 | `POST` | `/api/workspaces/{workspaceId}/snapshots` | Editor+ | `multipart/form-data`: `file` (max 5 MB), `label` (max 80 chars), optional `format` (`json` or `csv`). Returns `201` with `{ snapshot, warnings[], summary }`. `VIEWER` requests return `403`. |
 | `POST` | `/api/workspaces/{workspaceId}/snapshots/demo` | Editor+ | Seeds a baseline and post-change demo snapshot pair into the workspace. Returns `201` with `{ snapshots[] }` (newest first); returns `403` when demo mode is disabled or the caller lacks write access. |
 | `GET` | `/api/snapshots/{snapshotId}` | Member | Snapshot metadata. |
@@ -43,12 +65,12 @@ Every workspace-scoped endpoint resolves membership through the workspace access
 | `GET` | `/api/snapshots/{snapshotId}/evidence` | Member | Returns the evidence report: `{ generatedAt, workspace{ id, name }, generatedBy{ userId, email, displayName, role }, snapshot, summary, findings[], blastRadius[] }`. Read-only; generating JSON evidence does not write an audit entry. |
 | `GET` | `/api/snapshots/{snapshotId}/evidence.csv` | Member | Returns a UTF-8 `text/csv` attachment with one row per finding and its proof path. Records an `evidence.exported` audit entry. See [Evidence pack and CSV export](#evidence-pack-and-csv-export). |
 | `GET` | `/api/workspaces/{workspaceId}/drift` | Member | Query `?base={snapshotId}&compare={snapshotId}`. Returns added, removed, and changed nodes; added and removed edges; new and resolved findings with triggering edges; summary counts; and the persisting finding count. |
-| `GET` | `/api/workspaces/{workspaceId}/audit-logs` | Member | Query `?limit=` (1–200, default 50; invalid values return `400`). Newest-first list of audit entries: `{ id, workspaceId, actorUserId, actorLabel, action, entityType, entityId, summary, metadata, createdAt }`. |
-| `GET` | `/api/workspaces/{workspaceId}/members` | Member | Lists workspace members in join order as `{ userId, email, displayName, role, joinedAt }`. |
+| `GET` | `/api/workspaces/{workspaceId}/audit-logs` | Member | Paginated (`?page=&size=`; legacy `?limit=` alias) newest-first list of audit entries. Each item is `{ id, workspaceId, actorUserId, actorLabel, action, entityType, entityId, summary, metadata, createdAt }`. |
+| `GET` | `/api/workspaces/{workspaceId}/members` | Member | Paginated (`?page=&size=`) list of workspace members in join order as `{ userId, email, displayName, role, joinedAt }`. |
 | `POST` | `/api/workspaces/{workspaceId}/members` | Owner | Body: `{ email, role }` where `role` is `OWNER`, `EDITOR`, or `VIEWER`. Adds an existing registered user and returns `201` with the member. Unknown email returns `404`; an existing member returns `409`. |
 | `PATCH` | `/api/workspaces/{workspaceId}/members/{userId}` | Owner | Body: `{ role }`. Returns the updated member. Setting the same role is a `200` no-op; demoting the last owner returns `409`; unknown members return `404`. |
 | `DELETE` | `/api/workspaces/{workspaceId}/members/{userId}` | Owner | Removes the member and returns `204`. Removing the last owner returns `409`; unknown members return `404`. |
-| `GET` | `/api/connectors?workspaceId={workspaceId}` | Member | Lists connectors in the workspace, newest first, with non-secret summaries and last-sync metadata. |
+| `GET` | `/api/connectors?workspaceId={workspaceId}` | Member | Paginated (`?page=&size=`) list of connectors in the workspace, newest first, with non-secret summaries and last-sync metadata. |
 | `POST` | `/api/connectors` | Editor+ | Body: `{ workspaceId, name, type, config }`. Validates provider settings, encrypts them at rest, and returns `201` with the connector and its non-secret summary. Duplicate names within a workspace (case-insensitive) return `409`. |
 | `POST` | `/api/connectors/{connectorId}/sync` | Editor+ | Fetches provider access data, stores it as a new analyzed snapshot, updates `lastSyncedAt`/`lastSnapshotId`, and returns `200` with `{ connector, snapshot, warnings[], summary, drift }`. `drift` is `null` on a first sync, otherwise a `DriftSummary` against the connector's previous snapshot. Provider failures return `502`. |
 | `DELETE` | `/api/connectors/{connectorId}` | Editor+ | Deletes the connector and its encrypted configuration; snapshots it already produced remain. Returns `204`. |
@@ -81,7 +103,7 @@ Connectors pull access data directly from a provider and persist the result thro
 
 ## Audit log
 
-Workspace activity is recorded in the append-only `audit_logs` table (Flyway `V4__audit_logs.sql`) and exposed newest first through `GET /api/workspaces/{workspaceId}/audit-logs`.
+Workspace activity is recorded in the append-only `audit_logs` table (Flyway `V4__audit_logs.sql`) and exposed newest first through `GET /api/workspaces/{workspaceId}/audit-logs` in the standard page envelope (`items[]` plus `page`, `size`, `totalItems`, `totalPages`, `hasNext`, `hasPrevious`).
 
 - **Entry shape:** `{ id, workspaceId, actorUserId, actorLabel, action, entityType, entityId, summary, metadata, createdAt }`. `actorUserId` and `actorLabel` identify the acting user; automated entries (scheduled syncs and sync failures triggered by the scheduler) have `actorUserId: null` and `actorLabel: "system"`.
 - **Actions:** `workspace.created`, `snapshot.ingested`, `snapshot.demo_loaded`, `connector.created`, `connector.synced`, `connector.sync_failed`, `connector.deleted`, `drift.critical_findings`, `member.added`, `member.role_changed`, `member.removed`, and `evidence.exported`.

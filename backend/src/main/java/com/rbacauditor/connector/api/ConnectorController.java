@@ -1,5 +1,6 @@
 package com.rbacauditor.connector.api;
 
+import com.rbacauditor.common.PageResponse;
 import com.rbacauditor.config.AuthPrincipal;
 import com.rbacauditor.connector.api.ConnectorDtos.ConnectorDto;
 import com.rbacauditor.connector.api.ConnectorDtos.ConnectorSyncResponse;
@@ -18,7 +19,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -32,9 +32,11 @@ public class ConnectorController {
     }
 
     @GetMapping
-    public List<ConnectorDto> list(@RequestParam UUID workspaceId,
-                                   @AuthenticationPrincipal AuthPrincipal principal) {
-        return connectorService.list(workspaceId, principal.userId());
+    public PageResponse<ConnectorDto> list(@RequestParam UUID workspaceId,
+                                           @RequestParam(value = "page", required = false) Integer page,
+                                           @RequestParam(value = "size", required = false) Integer size,
+                                           @AuthenticationPrincipal AuthPrincipal principal) {
+        return connectorService.list(workspaceId, principal.userId(), page, size);
     }
 
     @PostMapping
