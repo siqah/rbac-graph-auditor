@@ -86,4 +86,5 @@ Docker Compose: `cp .env.example .env && docker compose up --build` serves the s
 | [API reference](docs/api.md) | REST endpoints, payloads, and error contract |
 | [Policy ingest formats](docs/ingest.md) | JSON and CSV schemas, validation, enumerations, and limits |
 | [Security model](docs/security.md) | Authentication, tenant isolation, upload protections, and scope notes |
+| [Incident response plan](docs/incident-response.md) | Severity levels, roles, evidence preservation, scenario playbooks, recovery, and postmortems |
 | [Setup and configuration](docs/setup.md) | Environment variables, Make targets, Docker details, and testing |
